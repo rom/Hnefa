@@ -232,6 +232,12 @@ class App {
         if (!this.board3d) {
           const mod = await import('./board3d.js');
           this.board3d = new mod.Board3D(this.gl);
+          this.board3d.onEvent = (name) => {
+            if (name === 'step') this.sfx('step', { volume: 0.35 });
+            else if (name === 'swing') this.sfx('axe', { volume: 0.5 });
+            else if (name === 'spawn') this.sfx('click', { volume: 0.2 });
+          };
+          if (this.store.settings.reducedMotion) this.board3d.setAnimSpeed?.(2);
           this.board3d.resize(this.w, this.h, this.dpr);
           this.board3d.setTheme(this.theme);
           this.board3d.setQuality?.(this.quality);
@@ -250,6 +256,7 @@ class App {
       this.gl.hidden = true;
     }
     if (save) { this.store.settings.view = this.view; this.store.save(); }
+    $('#app').style.touchAction = this.view === '3d' ? 'none' : '';
     this.refreshMarks();
     UI.hud(this);
   }
@@ -820,8 +827,25 @@ class App {
   _pointer() {
     const target = $('#app');
     let down = null;
+    const touches = new Map();
+    let pinchD = 0;
+    const span = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinchD = 0; };
+    target.addEventListener('pointercancel', lift);
+    target.addEventListener('pointerup', lift);
+    target.addEventListener('pointermove', (e) => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2 && this.view === '3d' && this.board3d?.pinch) {
+        const d = span();
+        if (pinchD > 0 && d > 0) this.board3d.pinch(d / pinchD);
+        pinchD = d;
+        if (down) down.moved = true;
+      }
+    });
     target.addEventListener('pointerdown', (e) => {
       if (e.target.closest('#ui, #hud, .bubble, button')) return;
+      if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) pinchD = span(); }
       down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
       if (this.view === '3d' && this.board3d?.pointerDown) this.board3d.pointerDown(e.clientX, e.clientY);
     });

@@ -26,7 +26,7 @@ export class Stage {
   set(sceneId, mood = 'day', seed = 1) {
     const sc = SCENES[sceneId] || SCENES.village;
     if (sc === this.scene && mood === this.opts.mood && seed === this.opts.seed) return;
-    if (this.cache) { this.prev = this.cache; this.fade = 0; this.cache = null; }
+    if (this.cache) { this.prev = this.cache; this.fade = 0; this.fadeAt = performance.now(); this.cache = null; }
     this.scene = sc;
     this.opts = { ...this.opts, mood, seed };
     this.key = '';
@@ -61,7 +61,7 @@ export class Stage {
     ctx.drawImage(this.cache, 0, 0, w, h);
     try { this.scene.drawAnim && this.scene.drawAnim(ctx, w, h, t, this.opts); } catch (e) { console.error(e); }
     if (this.prev) {
-      this.fade = Math.min(1, this.fade + dt * 1.8);
+      this.fade = Math.min(1, (performance.now() - (this.fadeAt || 0)) / 550);
       ctx.globalAlpha = 1 - this.fade;
       ctx.drawImage(this.prev, 0, 0, w, h);
       ctx.globalAlpha = 1;

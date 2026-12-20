@@ -45,7 +45,7 @@ external URLs; every picture is drawn in code.
 | `engine.js` | the rules: variant table, geometry cache, move generation, captures (custodial, king, shieldwall), escape, edge forts, encirclement, repetition, `Game` with undo |
 | `ai.js`, `ai-worker.js` | iterative-deepening alpha-beta on packed moves with make/unmake, move ordering (king runs, captures, killer moves), tafl evaluation (material, king mobility, one- and two-move escape routes, attackers around the king, corner guards); runs in a Web Worker |
 | `campaign.js` | the 40 levels, AI skill ladder per level and difficulty, stats, ranks, score formula, runs |
-| `board2d.js`, `art/pieces.js` | the 2D board and figurine pieces with animations |
+| `board2d*.js`, `art/pieces.js` | the 2D board and figurine pieces with animations |
 | `board3d*.js` | the 3D board (three.js): procedural models and textures, lights, shadows, camera presets, picking |
 | `art/character.js` | runtime of a character: moods, blinking, gaze, breathing, speech, actions |
 | `art/chars/*.js` | 14 character art modules (10 champions, 4 bosses) |

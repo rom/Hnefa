@@ -635,7 +635,11 @@ function shieldDesign(ctx, s, kind, th) {
   ctx.save(); ctx.translate(s / 2, s / 2);
   // planks
   ctx.fillStyle = th.shield; ctx.fillRect(-r, -r, s, s);
-  const c1 = th.shield, c2 = kind === 'att' ? shadeHex(th.trim === th.shield ? th.body : th.trim, -0.1) : kind === 'def' ? '#efe6d2' : shadeHex(th.cloth, 0);
+  const lum = (h) => { const [r, g, b] = hexRGB(h); return 0.3 * r + 0.59 * g + 0.11 * b; };
+  // the second paint colour is the candidate that contrasts most with the shield colour
+  const cands = kind === 'att' ? [th.trim, th.body, '#e8dcc0', '#1c1612'] : ['#efe6d2', th.trim, th.cloth, '#1f2a3a'];
+  const c1 = th.shield;
+  const c2 = kind === 'king' ? th.cloth : cands.reduce((a, b) => (Math.abs(lum(b) - lum(c1)) > Math.abs(lum(a) - lum(c1)) + 25 ? b : a));
   if (kind === 'att') {
     // raider: four curved swirl arms (Gokstad style) alternate colours
     for (let i = 0; i < 4; i++) {

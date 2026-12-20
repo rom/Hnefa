@@ -499,6 +499,7 @@ export function buildBoard(geo, theme, q = 2, renderer = null) {
   };
   if (pbr.emissive) { matOpts.emissive = new THREE.Color('#ffffff'); matOpts.emissiveMap = map; matOpts.emissiveIntensity = pbr.emissive; }
   matOpts.color = new THREE.Color(1, 1, 1).multiplyScalar({ ice: 0.78, amber: 0.86, ivory: 0.92 }[theme.material] || 1);
+  matOpts.envMapIntensity = theme.material === 'iron' ? 0.9 : 0.45;
   const topMat = new THREE.MeshPhysicalMaterial(matOpts);
   disposables.push(topMat);
 
@@ -514,6 +515,7 @@ export function buildBoard(geo, theme, q = 2, renderer = null) {
   // slab with bevelled edges and a carved side band
   const side = drawSideTexture(theme, 512);
   const sMap = canvasTex(side.color, true, true, aniso), sN = canvasTex(heightToNormal(side.height, 3), false, true, aniso);
+  sMap.wrapS = sN.wrapS = THREE.MirroredRepeatWrapping; // hides seams of non-tiling materials
   const sideMat = new THREE.MeshPhysicalMaterial({
     map: sMap, normalMap: sN, normalScale: new THREE.Vector2(1.2, 1.2),
     roughness: Math.min(0.9, pbr.roughness + 0.05), metalness: pbr.metalness, clearcoat: pbr.clearcoat * 0.6, clearcoatRoughness: 0.5,

@@ -67,6 +67,7 @@ async function match(page, o, plies = 0, humanSide = 2, view = '2d') {
   await page.evaluate(async ([o, plies, humanSide, view]) => {
     const app = window.hnefa;
     if (app.view !== view) await app.setView(view, false);
+    app.board3d?.setAnimSpeed?.(view === '3d' ? 8 : 1); // headless WebGL is slow
     app.startQuick({ ...o, players: 2 });
     const m = app.match;
     let seed = 12345;
@@ -143,7 +144,7 @@ async function main() {
     const { browser, page } = await open({ width: 1600, height: 900 }, { settings: { theme: o.theme || 'oak' } });
     await match(page, o, plies, 2, '3d');
     await select(page, 'king');
-    await shot(page, name, 3500);
+    await shot(page, name, 9000);
     await browser.close();
   }
   if (want('boss')) {
@@ -154,11 +155,11 @@ async function main() {
     await shot(page, 'boss', 2500);
     await browser.close();
   }
-  for (const [name, id, at] of [['film-intro', 'intro', 9000], ['film-boss', 'boss-40', 9000]]) {
+  for (const [name, id, at] of [['film-intro', 'intro', 9], ['film-boss', 'boss-40', 17.5], ['film-ending', 'ending', 20]]) {
     if (!want(name)) continue;
     const { browser, page } = await open({ width: 1600, height: 900 });
-    await page.evaluate((id) => { window.hnefa.film(id, { force: true }); }, id);
-    await shot(page, name, at);
+    await page.evaluate(([id, at]) => { window.hnefa.film(id, { force: true, start: at, freeze: true }); }, [id, at]);
+    await shot(page, name, 4000);
     await browser.close();
   }
   if (want('settings') || want('help')) {

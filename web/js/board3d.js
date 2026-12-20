@@ -593,6 +593,12 @@ export class Board3D {
   }
   pointerUp() { const d = this.drag; this.drag = null; return !!(d && d.moved); }
   wheel(delta) { this.user.zoom = clamp(this.user.zoom * Math.exp(delta * 0.0012), 0.45, 1.6); }
+  /** Maps a screen direction (arrow keys) to a board direction for the current camera yaw. */
+  mapDirection(dx, dy) {
+    const k = ((Math.round(this.cam.yaw / (Math.PI / 2)) % 4) + 4) % 4;
+    const sn = [0, 1, 0, -1][k], cs = [1, 0, -1, 0][k];
+    return [dx * cs + dy * sn, -dx * sn + dy * cs];
+  }
   pinch(ratio) { if (ratio > 0) this.user.zoom = clamp(this.user.zoom / ratio, 0.45, 1.6); }
 
   _updateCamera(dt) {

@@ -13,8 +13,12 @@ Norwegian fjord, in a mead hall and finally in Valhalla, where Fenrir waits.
 | ![Copenhagen on a longship, 2D](docs/images/game-2d-longship.jpg) | ![Copenhagen in the great hall, 3D](docs/images/game-3d.jpg) |
 | ![Tablut in the village at dusk](docs/images/game-2d-village.jpg) | ![Fetlar on Iceland at night](docs/images/game-2d-iceland.jpg) |
 | ![The campaign map](docs/images/campaign.jpg) | ![A boss fight: the troll](docs/images/boss.jpg) |
+| ![The landing raid in a storm](docs/images/game-2d-raid.jpg) | ![Ard Rí in the war camp at night](docs/images/game-2d-camp.jpg) |
+| ![Grand Tafl in Valhalla, 3D](docs/images/game-3d-valhalla.jpg) | ![Brandubh by the fjord](docs/images/game-2d-fjord.jpg) |
 | ![The opening film](docs/images/film-intro.jpg) | ![Fenrir's film](docs/images/film-boss.jpg) |
+| ![The ending film](docs/images/film-ending.jpg) | ![Demo mode](docs/images/demo.jpg) |
 | ![Svenska: titelskärmen](docs/images/title-sv.jpg) | ![Rules for every variant in the help](docs/images/help.jpg) |
+| ![Settings: key bindings](docs/images/settings.jpg) | ![Quick game setup](docs/images/quick-setup.jpg) |
 
 ## Features
 
@@ -109,9 +113,13 @@ Common options:
 make test
 ```
 
-runs the Go tests and the JavaScript tests (rules engine, AI, audio)
-with Node's test runner. `make screenshots` regenerates the pictures
-above from a running server with Playwright.
+runs `go vet`, the Go tests and the JavaScript tests (rules engine, AI,
+2D board, audio)
+with Node's test runner. `scripts/screenshots.mjs` regenerates the pictures
+above from a running server with Playwright (`./bin/hnefa -port 8080
+-sandbox=false &` then `node scripts/screenshots.mjs`). The `web/dev/`
+pages preview the characters, scenes, boards, audio and films on their
+own; they are not built into the binary.
 
 ## Licence
 
