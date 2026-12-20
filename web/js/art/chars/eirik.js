@@ -331,6 +331,6 @@ export default {
   boss: false,
   height: 400,
   width: 300,
-  head: { x: 0, y: -316, r: 60 },
+  head: { x: 0, y: -318, r: 52 },
   draw,
 };

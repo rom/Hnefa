@@ -2,7 +2,7 @@
 // static paintings (völva's hut, storm sky, troll cliff, tafl board top view).
 import { TAU, clamp, lerp, smooth, easeOut, easeOutBack, easeInOut, mix, shade, rgba, vgrad, circle, ellipse, blob } from './art/kit.js';
 import {
-  hash, env, seg, goldText, softText, fitSize, knotBand, runeRing, embers, bloom, FONT_TITLE, FONT_DECO, FONT_BODY, vignette, flicker,
+  hash, env, seg, goldText, glowRune, RUNE_KEYS, softText, fitSize, knotBand, runeRing, embers, bloom, FONT_TITLE, FONT_DECO, FONT_BODY, vignette, flicker,
 } from './cinema-fx.js';
 import { kingPiece } from './cinema-props.js';
 
@@ -11,12 +11,12 @@ import { kingPiece } from './cinema-props.js';
 /** The "Hnefa!" title: rune ring, gold carved letters, shine sweep. lt = seconds since the card began. */
 export function titleCard(F, lt, o = {}) {
   const { ctx, w, h } = F;
-  const cx = w / 2, cy = o.cy ?? h * (F.portrait ? 0.42 : 0.44);
+  const cx = w / 2, cy = o.cy ?? h * (F.portrait ? 0.4 : 0.42);
   const a = smooth(lt / 1.2);
   const size0 = fitSize(ctx, 'Hnefa!', (s) => `900 ${s}px ${FONT_TITLE}`, Math.min(h * 0.24, w * 0.3), w * (F.portrait ? 0.84 : 0.62));
   const size = size0 * (o.scale ?? 1);
   // rune ring behind
-  const R0 = Math.min(size * 2.05, w * 0.46, h * 0.4);
+  const R0 = Math.min(size * 1.5, w * 0.44, h * 0.3);
   ctx.save();
   ctx.globalAlpha = a;
   const rr = R0 * lerp(1.15, 1, easeOut(lt / 2));
@@ -39,6 +39,11 @@ export function titleCard(F, lt, o = {}) {
 /** Tagline text under the title. */
 export function tagline(F, text, y, a, size, o = {}) {
   if (a <= 0) return;
+  const ctx = F.ctx, fam = o.font || FONT_DECO, maxW = F.w * 0.9;
+  ctx.save(); ctx.font = `400 ${size}px ${fam}`;
+  const m = ctx.measureText(text).width + size * 0.06 * text.length;
+  ctx.restore();
+  if (m > maxW) size *= maxW / m;
   softText(F.ctx, text, F.w / 2, y, size, { font: o.font || FONT_DECO, weight: 400, color: o.color || '#f0dcb0', alpha: a, letter: size * 0.06 });
 }
 
@@ -53,7 +58,8 @@ export function nameCard(F, lt, o) {
   const a = smooth(lt / 0.6) * (1 - (o.out || 0));
   if (a <= 0) return;
   const portrait = F.portrait;
-  const fs = clamp(Math.min(w * (portrait ? 0.1 : 0.06), h * 0.1), 26, 150);
+  const fs = clamp(Math.min(w * (portrait ? 0.1 : 0.05), h * 0.075), 26, 150);
+  const maxW = portrait ? w * 0.9 : w * 0.44;
   const x = portrait ? w / 2 : F.safe.x + fs * 0.4;
   const y0 = F.safe.y + fs * 0.75;
   const slide = (1 - easeOut(lt / 0.8)) * fs * 1.2;
@@ -64,8 +70,9 @@ export function nameCard(F, lt, o) {
   // name
   ctx.save();
   ctx.font = `900 ${fs}px ${FONT_TITLE}`;
-  const nw = Math.min(ctx.measureText(o.name).width, w * 0.9);
-  const nfs = fitSize(ctx, o.name, (s) => `900 ${s}px ${FONT_TITLE}`, fs, w * 0.9);
+  const nfs = fitSize(ctx, o.name, (s) => `900 ${s}px ${FONT_TITLE}`, fs, maxW);
+  ctx.font = `900 ${nfs}px ${FONT_TITLE}`;
+  const nw = ctx.measureText(o.name).width;
   ctx.restore();
   const nx = portrait ? w / 2 : x + nw / 2 + slide * 0.4;
   goldText(ctx, o.name, nx, y0 + fs * 0.72, nfs, { shine: (lt - 0.5) / 1.2, depth: 0.05 });
@@ -102,9 +109,9 @@ export function bigCard(F, lt, o) {
   const { ctx, w, h } = F;
   const a = smooth(lt / 0.5) * (1 - (o.out || 0));
   if (a <= 0) return;
-  const cy = o.cy ?? h * 0.42;
-  const fs0 = Math.min(h * 0.17, w * 0.2);
-  const fs = fitSize(ctx, o.text, (s) => `900 ${s}px ${FONT_TITLE}`, fs0, w * 0.86);
+  const cy = o.cy ?? h * 0.42, cx = o.cx ?? w / 2;
+  const fs0 = Math.min(h * 0.17, w * 0.2) * (o.size ?? 1);
+  const fs = fitSize(ctx, o.text, (s) => `900 ${s}px ${FONT_TITLE}`, fs0, o.maxW ?? w * 0.86);
   ctx.save();
   // radiant burst behind
   if (o.rays !== false) {
@@ -112,21 +119,21 @@ export function bigCard(F, lt, o) {
     const R = Math.max(w, h) * 0.7;
     for (let i = 0; i < 16; i++) {
       const ang = (i / 16) * TAU + lt * 0.12;
-      const g = ctx.createRadialGradient(w / 2, cy, 0, w / 2, cy, R);
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
       g.addColorStop(0, rgba(o.ray || '#ffd27a', 0.22 * a)); g.addColorStop(1, rgba(o.ray || '#ffd27a', 0));
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.moveTo(w / 2, cy); ctx.arc(w / 2, cy, R, ang - 0.07, ang + 0.07); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ang - 0.07, ang + 0.07); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
   }
-  bloom(ctx, w / 2, cy, fs * 3, o.ray || '#ffb347', 0.3 * a);
+  bloom(ctx, cx, cy, fs * 3, o.ray || '#ffb347', 0.3 * a);
   const k = easeOutBack(clamp(lt / 0.7));
   ctx.globalAlpha = a;
-  ctx.translate(w / 2, cy); ctx.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); ctx.translate(-w / 2, -cy);
-  goldText(ctx, o.text, w / 2, cy, fs, { shine: (lt - 0.6) / 1.2, gold: o.gold, depth: 0.06 });
+  ctx.translate(cx, cy); ctx.scale(lerp(0.6, 1, k), lerp(0.6, 1, k)); ctx.translate(-cx, -cy);
+  goldText(ctx, o.text, cx, cy, fs, { shine: (lt - 0.6) / 1.2, gold: o.gold, depth: 0.06 });
   ctx.restore();
-  if (o.sub) softText(ctx, o.sub, w / 2, cy + fs * 0.85, fs * 0.28, { font: FONT_DECO, weight: 400, color: '#f2e2c0', alpha: a * clamp((lt - 0.4) / 0.5), letter: fs * 0.02 });
-  if (o.sub2) softText(ctx, o.sub2, w / 2, cy + fs * 1.3, fs * 0.22, { font: FONT_BODY, weight: 700, color: o.sub2Color || '#ffd27a', alpha: a * clamp((lt - 0.9) / 0.5), letter: fs * 0.02 });
+  if (o.sub) softText(ctx, o.sub, cx, cy + fs * 0.85, fs * 0.28, { font: FONT_DECO, weight: 400, color: '#f2e2c0', alpha: a * clamp((lt - 0.4) / 0.5), letter: fs * 0.02 });
+  if (o.sub2) softText(ctx, o.sub2, cx, cy + fs * 1.3, fs * 0.22, { font: FONT_BODY, weight: 700, color: o.sub2Color || '#ffd27a', alpha: a * clamp((lt - 0.9) / 0.5), letter: fs * 0.02 });
 }
 
 // ---------------------------------------------------------------- paintings (cached by the runtime)
@@ -223,67 +230,141 @@ export function paintStormSky(variant = 'storm', hy = 0.58) {
   };
 }
 
-/** The troll cliff: a rock face on the right with moss, strata and pines (transparent elsewhere). */
+/** The troll cliff: a faceted rock face on the right with ledges, moss, lichen and pines (transparent elsewhere). */
 export function paintCliff(ctx, w, h) {
   const u = Math.min(w, h);
-  const x0 = w * (w > h ? 0.56 : 0.42);
-  const pts = [[x0, h * 1.02], [x0 + u * 0.02, h * 0.8], [x0 - u * 0.03, h * 0.62], [x0 + u * 0.05, h * 0.42], [x0 + u * 0.02, h * 0.28], [x0 + u * 0.12, h * 0.12], [x0 + u * 0.1, -h * 0.02], [w * 1.02, -h * 0.02], [w * 1.02, h * 1.02]];
-  const path = () => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
+  const x0 = w * (w > h ? 0.56 : 0.5);
+  const edge = [];
+  for (let i = 0; i <= 24; i++) {
+    const y = h * 1.02 - (i / 24) * h * 1.06;
+    const k = i / 24;
+    edge.push([x0 + Math.sin(k * 9.3) * u * 0.025 + (hash(i, 3) - 0.5) * u * 0.03 + k * k * u * 0.12, y]);
+  }
+  const path = () => { ctx.beginPath(); edge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.lineTo(w * 1.02, -h * 0.04); ctx.lineTo(w * 1.02, h * 1.02); ctx.closePath(); };
   path();
-  ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#2a3036'], [0.5, '#1e2328'], [1, '#101316']]); ctx.fill();
+  ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#30363c'], [0.5, '#23282d'], [1, '#121518']]); ctx.fill();
   ctx.save(); path(); ctx.clip();
-  // strata and blocks
-  ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.lineWidth = Math.max(1.5, u * 0.004);
-  for (let i = 0; i < 16; i++) {
-    const y = h * (i / 16) + hash(i, 5) * h * 0.03;
-    ctx.beginPath(); ctx.moveTo(x0 - u * 0.1, y); ctx.bezierCurveTo(x0 + u * 0.2, y + u * 0.02, w * 0.85, y - u * 0.03, w * 1.05, y + u * 0.01); ctx.stroke();
+  const cols = 9, rows = 8;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const id = i + j * 13;
+      const fx = lerp(x0 - u * 0.05, w, (i + hash(id, 4) * 0.5) / cols), fy = (j + hash(id, 5) * 0.5) / rows * h;
+      const fw = (w - x0) / cols * (1 + hash(id, 6) * 0.8), fh = h / rows * (1 + hash(id, 7) * 0.7);
+      const sk = (hash(id, 8) - 0.5) * fw * 0.4;
+      ctx.beginPath(); ctx.moveTo(fx + sk, fy); ctx.lineTo(fx + fw, fy + fh * 0.1); ctx.lineTo(fx + fw - sk * 0.5, fy + fh); ctx.lineTo(fx, fy + fh * 0.92); ctx.closePath();
+      const g = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+      const base = mix('#3a4148', '#252a30', hash(id, 9));
+      g.addColorStop(0, shade(base, 0.22)); g.addColorStop(0.35, base); g.addColorStop(1, shade(base, -0.35));
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(6,8,10,0.75)'; ctx.lineWidth = Math.max(1.2, u * 0.003); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(fx + sk, fy); ctx.lineTo(fx + fw, fy + fh * 0.1);
+      ctx.strokeStyle = rgba('#9aa6b0', 0.25); ctx.lineWidth = Math.max(1, u * 0.002); ctx.stroke();
+      if (hash(id, 10) > 0.45) {
+        ctx.beginPath(); ctx.moveTo(fx + sk + fw * 0.1, fy + u * 0.004); ctx.quadraticCurveTo(fx + fw * 0.5, fy + fh * 0.05 + u * 0.012, fx + fw * 0.85, fy + fh * 0.1);
+        ctx.strokeStyle = rgba('#3e5a30', 0.85); ctx.lineWidth = u * 0.008; ctx.stroke();
+        ctx.strokeStyle = rgba('#6a8a40', 0.5); ctx.lineWidth = u * 0.003; ctx.stroke();
+      }
+    }
   }
-  for (let i = 0; i < 40; i++) {
-    const x = lerp(x0, w, hash(i, 6)), y = hash(i, 7) * h;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (hash(i, 8) - 0.5) * u * 0.02, y + u * 0.05); ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = Math.max(1, u * 0.0025);
+  for (let i = 0; i < 18; i++) {
+    let x = lerp(x0, w, hash(i, 11)), y = hash(i, 12) * h;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { x += (hash(i * 7 + k, 13) - 0.5) * u * 0.03; y += u * 0.03; ctx.lineTo(x, y); }
+    ctx.stroke();
   }
-  // highlights on edges (cold light from the left)
-  const lg = ctx.createLinearGradient(x0, 0, x0 + u * 0.25, 0);
-  lg.addColorStop(0, 'rgba(150,170,190,0.25)'); lg.addColorStop(1, 'rgba(150,170,190,0)');
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = rgba(i % 3 ? '#b8a050' : '#d88a3a', 0.35);
+    circle(ctx, lerp(x0, w, hash(i, 14)), hash(i, 15) * h, u * (0.002 + hash(i, 16) * 0.004)); ctx.fill();
+  }
+  const { fx, fy } = cliffFace(w, h);
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  blob(ctx, [[fx - u * 0.15, fy - u * 0.02], [fx - u * 0.06, fy - u * 0.07], [fx, fy - u * 0.05], [fx + u * 0.06, fy - u * 0.07], [fx + u * 0.15, fy - u * 0.02], [fx + u * 0.1, fy + u * 0.012], [fx, fy - u * 0.02], [fx - u * 0.1, fy + u * 0.012]], 0.5); ctx.fill();
+  ctx.fillStyle = 'rgba(170,185,200,0.14)';
+  blob(ctx, [[fx - u * 0.022, fy - u * 0.01], [fx + u * 0.02, fy - u * 0.01], [fx + u * 0.05, fy + u * 0.11], [fx, fy + u * 0.13], [fx - u * 0.05, fy + u * 0.11]], 0.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = u * 0.006;
+  ctx.beginPath(); ctx.moveTo(fx - u * 0.1, fy + u * 0.19); ctx.quadraticCurveTo(fx, fy + u * 0.22, fx + u * 0.11, fy + u * 0.18); ctx.stroke();
+  const lg = ctx.createLinearGradient(x0, 0, x0 + u * 0.2, 0);
+  lg.addColorStop(0, 'rgba(160,180,200,0.22)'); lg.addColorStop(1, 'rgba(160,180,200,0)');
   ctx.fillStyle = lg; ctx.fillRect(x0 - u * 0.05, 0, u * 0.3, h);
-  // moss + lichen
-  for (let i = 0; i < 70; i++) {
-    const x = lerp(x0, w, Math.pow(hash(i, 9), 1.5)), y = hash(i, 10) * h;
-    ctx.fillStyle = rgba(i % 4 ? '#3a5a2a' : '#a0a050', 0.35 + hash(i, 11) * 0.3);
-    ellipse(ctx, x, y, u * (0.008 + hash(i, 12) * 0.03), u * (0.005 + hash(i, 13) * 0.012)); ctx.fill();
-  }
-  // the brow ridge and nose of the hidden troll face
-  const fx = x0 + (w - x0) * 0.42, fy = h * 0.42;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  blob(ctx, [[fx - u * 0.14, fy - u * 0.03], [fx, fy - u * 0.07], [fx + u * 0.14, fy - u * 0.03], [fx + u * 0.1, fy], [fx, fy - u * 0.035], [fx - u * 0.1, fy]], 0.5); ctx.fill();
-  ctx.fillStyle = 'rgba(160,180,200,0.12)';
-  blob(ctx, [[fx - u * 0.03, fy], [fx + u * 0.02, fy], [fx + u * 0.04, fy + u * 0.12], [fx - u * 0.05, fy + u * 0.12]], 0.5); ctx.fill();
   ctx.restore();
   ctx.lineWidth = Math.max(2, u * 0.004); ctx.strokeStyle = '#06080a'; path(); ctx.stroke();
-  // pines on top
-  for (let i = 0; i < 7; i++) {
-    const x = x0 + u * 0.1 + i * u * 0.07 + hash(i, 14) * u * 0.03, y = h * 0.02 + hash(i, 15) * h * 0.05, ph = u * (0.12 + hash(i, 16) * 0.06);
+  for (let i = 0; i < 8; i++) {
+    const x = x0 + u * 0.12 + i * u * 0.075 + hash(i, 17) * u * 0.03, y = h * 0.03 + hash(i, 18) * h * 0.05, ph = u * (0.12 + hash(i, 19) * 0.07);
     ctx.fillStyle = '#0c1410';
     ctx.beginPath(); ctx.moveTo(x, y - ph);
-    for (let k = 0; k < 5; k++) { const yy = y - ph + (k + 1) * ph / 5; ctx.lineTo(x + ph * 0.1 * (k + 1) * 0.6, yy); ctx.lineTo(x + ph * 0.04, yy - ph * 0.05); }
-    for (let k = 4; k >= 0; k--) { const yy = y - ph + (k + 1) * ph / 5; ctx.lineTo(x - ph * 0.04, yy - ph * 0.05); ctx.lineTo(x - ph * 0.1 * (k + 1) * 0.6, yy); }
+    for (let k = 0; k < 6; k++) { const yy = y - ph + (k + 1) * ph / 6; ctx.lineTo(x + ph * 0.08 * (k + 1) * 0.7, yy); ctx.lineTo(x + ph * 0.03, yy - ph * 0.04); }
+    for (let k = 5; k >= 0; k--) { const yy = y - ph + (k + 1) * ph / 6; ctx.lineTo(x - ph * 0.03, yy - ph * 0.04); ctx.lineTo(x - ph * 0.08 * (k + 1) * 0.7, yy); }
     ctx.closePath(); ctx.fill();
   }
-  return { fx, fy };
 }
 export function cliffFace(w, h) {
-  const u = Math.min(w, h), x0 = w * (w > h ? 0.56 : 0.42);
-  return { fx: x0 + (w - x0) * 0.42, fy: h * 0.42, u };
+  const u = Math.min(w, h), x0 = w * (w > h ? 0.56 : 0.5);
+  return { fx: x0 + (w - x0) * 0.45, fy: h * 0.4, u };
 }
 
-/** A big boulder with carved runes (Gleipnir's anchor). */
-export function boulder(ctx, x, y, r) {
-  blob(ctx, [[x - r, y], [x - r * 0.9, y - r * 0.6], [x - r * 0.4, y - r * 0.95], [x + r * 0.3, y - r * 0.9], [x + r * 0.9, y - r * 0.5], [x + r, y]], 0.5);
-  ctx.fillStyle = vgrad(ctx, y - r, y, [[0, '#5a4a48'], [0.5, '#2e2424'], [1, '#140e0e']]); ctx.fill();
-  ctx.lineWidth = Math.max(2, r * 0.02); ctx.strokeStyle = '#0a0606'; ctx.stroke();
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createLinearGradient(x + r, 0, x, 0); g.addColorStop(0, 'rgba(255,110,40,0.35)'); g.addColorStop(1, 'rgba(255,110,40,0)');
-  ctx.fillStyle = g; ctx.fillRect(x, y - r, r, r); ctx.restore();
+/** A rugged boulder with glowing carved runes (Gleipnir's anchor). */
+export function boulder(ctx, x, y, r, t = 0, glow = 0.6) {
+  // rugged rock: smooth irregular silhouette, flat base, faceted shading, cracks, lichen, rim light
+  const pts = [];
+  const n = 22;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI + (i / n) * Math.PI;
+    const rr = r * (0.9 + 0.07 * Math.sin(i * 0.62 + 0.5) + 0.035 * (hash(i, 31) - 0.5) + 0.06 * Math.exp(-Math.pow(i - 8, 2) / 6));
+    pts.push([x + Math.cos(a) * rr * 1.15, y + Math.min(0, Math.sin(a) * rr * 0.85)]);
+  }
+  const path = () => {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], y);
+    const t3 = 0.5 / 3;
+    ctx.lineTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) * t3, p1[1] + (p2[1] - p0[1]) * t3, p2[0] - (p3[0] - p1[0]) * t3, p2[1] - (p3[1] - p1[1]) * t3, p2[0], p2[1]);
+    }
+    ctx.closePath();
+  };
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // ground shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)'; ellipse(ctx, x + r * 0.1, y, r * 1.35, r * 0.12); ctx.fill();
+  path();
+  const rg = ctx.createRadialGradient(x - r * 0.35, y - r * 0.75, r * 0.1, x, y - r * 0.3, r * 1.4);
+  rg.addColorStop(0, '#6a605a'); rg.addColorStop(0.45, '#3c3432'); rg.addColorStop(1, '#141010');
+  ctx.fillStyle = rg; ctx.fill();
+  ctx.save(); path(); ctx.clip();
+  // broad facets: soft-edged planes (lighter upper-left, darker lower-right)
+  for (let i = 0; i < 6; i++) {
+    const fx = x + (hash(i, 32) - 0.5) * r * 1.8, fy = y - r * (0.15 + hash(i, 33) * 0.75), fr = r * (0.35 + hash(i, 34) * 0.3);
+    const light = fx < x && fy < y - r * 0.4;
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, fr);
+    fg.addColorStop(0, light ? 'rgba(150,140,130,0.22)' : 'rgba(0,0,0,0.25)'); fg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fg; ctx.fillRect(fx - fr, fy - fr, fr * 2, fr * 2);
+  }
+  // cracks
+  ctx.strokeStyle = 'rgba(8,4,4,0.7)'; ctx.lineWidth = Math.max(1, r * 0.012);
+  for (let c = 0; c < 4; c++) {
+    let cx2 = x + (hash(c, 35) - 0.5) * r * 1.6, cy2 = y - r * (0.5 + hash(c, 36) * 0.4);
+    ctx.beginPath(); ctx.moveTo(cx2, cy2);
+    for (let i = 0; i < 4; i++) { cx2 += (hash(c * 9 + i, 37) - 0.4) * r * 0.25; cy2 += r * (0.08 + hash(c * 9 + i, 38) * 0.1); ctx.lineTo(cx2, cy2); }
+    ctx.stroke();
+  }
+  // lichen and grit
+  for (let i = 0; i < 40; i++) {
+    const px = x + (hash(i, 39) - 0.5) * r * 2.2, py = y - hash(i, 40) * r;
+    ctx.fillStyle = i % 4 === 0 ? 'rgba(170,160,90,0.28)' : (i % 2 ? 'rgba(0,0,0,0.25)' : 'rgba(200,190,180,0.14)');
+    circle(ctx, px, py, r * (0.008 + hash(i, 41) * (i % 4 === 0 ? 0.05 : 0.015))); ctx.fill();
+  }
+  // warm fire rim from the right, cool sky top
+  const g = ctx.createLinearGradient(x + r * 1.2, 0, x + r * 0.3, 0); g.addColorStop(0, 'rgba(255,110,40,0.4)'); g.addColorStop(1, 'rgba(255,110,40,0)');
+  ctx.fillStyle = g; ctx.fillRect(x, y - r, r * 1.3, r);
+  ctx.restore();
+  ctx.lineWidth = Math.max(1.5, r * 0.018); ctx.strokeStyle = '#0a0606'; path(); ctx.stroke();
+  // carved runes in a gentle arc, glowing
+  for (let i = 0; i < 4; i++) {
+    const rx = x - r * 0.62 + i * r * 0.36, ry = y - r * 0.6 - Math.sin((i + 0.5) / 4 * Math.PI) * r * 0.08;
+    glowRune(ctx, RUNE_KEYS[(i * 5 + 2) % RUNE_KEYS.length], rx, ry, r * 0.24, '#9fd8ff', glow * (0.6 + 0.4 * Math.sin(t * 2 + i)));
+  }
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- tafl board, top view
@@ -291,12 +372,15 @@ export function boulder(ctx, x, y, r) {
 const TB_N = 9;
 /** Static part of the top-view tafl board (wood, grid, carved border, special squares). */
 export function paintTaflTop(ctx, w, h) {
-  const u = Math.max(w, h);
+  const u = Math.min(w, h);
   ctx.fillStyle = vgrad(ctx, 0, h, [[0, '#2a1608'], [1, '#120904']]); ctx.fillRect(0, 0, w, h);
   // table planks
-  for (let i = 0; i < 12; i++) {
-    const y = (i / 12) * h;
-    ctx.fillStyle = mix('#3a2210', '#4a2c14', hash(i, 2)); ctx.fillRect(0, y + 1, w, h / 12 - 2);
+  const pn = Math.max(6, Math.round(w / (u * 0.16)));
+  for (let i = 0; i < pn; i++) {
+    const x = (i / pn) * w;
+    ctx.fillStyle = mix('#3a2210', '#4e2e16', hash(i, 2)); ctx.fillRect(x + 1, 0, w / pn - 2, h);
+    ctx.strokeStyle = 'rgba(20,10,4,0.35)'; ctx.lineWidth = 1;
+    for (let k = 0; k < 6; k++) { const gx = x + (k + 0.5) * w / pn / 6; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.bezierCurveTo(gx + 6, h * 0.3, gx - 6, h * 0.6, gx + 3, h); ctx.stroke(); }
   }
   const { bx, by, bs } = taflGeom(w, h);
   ctx.save();
@@ -330,7 +414,7 @@ export function paintTaflTop(ctx, w, h) {
   ctx.restore();
 }
 export function taflGeom(w, h) {
-  const bs = Math.max(w, h) * 0.86;
+  const bs = Math.min(w, h) * (w > h ? 0.84 : 0.94);
   return { bs, bx: w / 2 - bs / 2, by: h / 2 - bs / 2, m: bs * 0.07, cs: (bs * 0.86) / TB_N };
 }
 

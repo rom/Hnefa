@@ -175,14 +175,14 @@ function woodPlanks(ctx, x, y, w, h, col, R, dense, part, sq, bd) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, py, w, ph); ctx.clip();
     grain(ctx, x, py, w, ph, tone, R, dense, true);
     // knots
-    if (R() < 0.75) {
-      const kx = x + w * (0.1 + R() * 0.8), ky = py + ph * (0.3 + R() * 0.4), kr = ph * (0.08 + R() * 0.07);
-      for (let k = 5; k >= 1; k--) {
-        ctx.beginPath(); ctx.ellipse(kx, ky, kr * k * 0.9, kr * k * 0.38, 0, 0, TAU);
-        ctx.strokeStyle = rgba(shade(tone, -0.5), 0.1 + (5 - k) * 0.04); ctx.lineWidth = 0.8; ctx.stroke();
+    if (R() < 0.45) {
+      const kx = x + w * (0.1 + R() * 0.8), ky = py + ph * (0.3 + R() * 0.4), kr = ph * (0.04 + R() * 0.03);
+      for (let k = 6; k >= 1; k--) {
+        ctx.beginPath(); ctx.ellipse(kx, ky, kr * k * 1.4, kr * k * 0.5, 0, 0, TAU);
+        ctx.strokeStyle = rgba(shade(tone, -0.45), 0.06 + (6 - k) * 0.03); ctx.lineWidth = 0.7; ctx.stroke();
       }
-      ctx.beginPath(); ctx.ellipse(kx, ky, kr * 0.9, kr * 0.45, 0, 0, TAU);
-      ctx.fillStyle = rgba(shade(tone, -0.55), 0.6); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(kx, ky, kr * 1.1, kr * 0.55, 0, 0, TAU);
+      ctx.fillStyle = rgba(shade(tone, -0.5), 0.45); ctx.fill();
     }
     ctx.restore();
     // seam
@@ -190,20 +190,11 @@ function woodPlanks(ctx, x, y, w, h, col, R, dense, part, sq, bd) {
       ctx.fillStyle = rgba(shade(tone, -0.7), 0.7); ctx.fillRect(x, py - 1, w, 1.5);
       ctx.fillStyle = rgba(shade(tone, 0.4), 0.35); ctx.fillRect(x, py + 0.6, w, 1);
     }
-    // butt joint and dowels on some planks
-    if (R() < 0.6) {
+    // butt joint on some planks
+    if (R() < 0.5) {
       const jx = x + w * (0.2 + R() * 0.6);
-      ctx.fillStyle = rgba(shade(tone, -0.7), 0.6); ctx.fillRect(jx, py, 1.4, ph);
-      for (const dy of [0.3, 0.7]) {
-        const dr = Math.max(1.5, ph * 0.06);
-        for (const dx of [-dr * 2.2, dr * 2.2]) {
-          ctx.beginPath(); ctx.arc(jx + dx, py + ph * dy, dr, 0, TAU);
-          ctx.fillStyle = shade(tone, -0.22); ctx.fill();
-          ctx.lineWidth = 0.8; ctx.strokeStyle = rgba(shade(tone, -0.65), 0.7); ctx.stroke();
-          ctx.beginPath(); ctx.arc(jx + dx - dr * 0.2, py + ph * dy - dr * 0.2, dr * 0.45, 0, TAU);
-          ctx.fillStyle = rgba(shade(tone, 0.3), 0.4); ctx.fill();
-        }
-      }
+      ctx.fillStyle = rgba(shade(tone, -0.7), 0.55); ctx.fillRect(jx, py, 1.2, ph);
+      ctx.fillStyle = rgba(shade(tone, 0.4), 0.3); ctx.fillRect(jx + 1.2, py, 0.8, ph);
     }
   }
 }

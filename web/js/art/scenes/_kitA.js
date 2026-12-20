@@ -72,7 +72,17 @@ export function pal(mood) {
 }
 
 /** Base colour as seen under the mood's ambient light, mixed into haze by depth d (0 near .. 1 far). */
+const _tone = new Map();
 export function tone(hex, P, d = 0, lit = 0) {
+  const key = hex + '|' + (P.mood || '') + '|' + (P.amb ? P.amb.join(',') : '') + '|' + d + '|' + lit;
+  let v = _tone.get(key);
+  if (v) return v;
+  v = toneRaw(hex, P, d, lit);
+  if (_tone.size > 20000) _tone.clear();
+  _tone.set(key, v);
+  return v;
+}
+function toneRaw(hex, P, d, lit) {
   const [r, g, b] = hex2rgb(hex);
   const a = P.amb, L = P.lightRGB, H = P.hazeRGB;
   let c0 = r * a[0], c1 = g * a[1], c2 = b * a[2];
@@ -278,8 +288,9 @@ export function body(ctx, x, y, r, P, R) {
     circle(ctx, x, y, r * 0.96); ctx.fillStyle = '#1a0408'; ctx.fill();
     ctx.lineWidth = r * 0.08; ctx.strokeStyle = 'rgba(255,140,90,0.9)'; ctx.stroke();
   } else if (k === 'cracked') {
-    for (let i = 4; i >= 1; i--) { ctx.globalAlpha = 0.09 * i; circle(ctx, x, y, r * (1 + i * 1.1)); ctx.fillStyle = '#ff5a10'; ctx.fill(); }
-    ctx.globalAlpha = 1;
+    const hg = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 6);
+    hg.addColorStop(0, 'rgba(255,110,30,0.7)'); hg.addColorStop(0.3, 'rgba(255,70,10,0.22)'); hg.addColorStop(1, 'rgba(255,50,0,0)');
+    ctx.fillStyle = hg; ctx.fillRect(x - r * 6, y - r * 6, r * 12, r * 12);
     const g = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r);
     g.addColorStop(0, '#fff0b0'); g.addColorStop(0.6, '#ff9a30'); g.addColorStop(1, '#d83a08');
     circle(ctx, x, y, r); ctx.fillStyle = g; ctx.fill();
@@ -325,13 +336,26 @@ export function cloud(ctx, c, P, R, sx, sy, d = 0) {
   // feathered halo
   const soft = puff(mix(lit, shadeC, 0.35));
   if (soft) { ctx.globalAlpha = A * 0.7; for (const [x, y, r] of puffs) ctx.drawImage(soft, x - r * 1.8, y - r * 1.6, r * 3.6, r * 3.2); }
+  if (c.soft) {
+    // soft overcast: only feathered sprites, dark body then lit side
+    const sb = puff(shadeC), sl = puff(lit);
+    if (sb && sl) {
+      for (const [x, y, r] of puffs) { ctx.globalAlpha = A; ctx.drawImage(sb, x - r * 2, y - r * 1.6, r * 4, r * 3.2); }
+      for (const [x, y, r] of puffs) { ctx.globalAlpha = A * 0.6; ctx.drawImage(sl, x + dx * r * 0.5 - r * 1.3, y + dy * r * 0.5 - r * 1, r * 2.6, r * 2); }
+    }
+    ctx.restore();
+    return;
+  }
   // offset-silhouette shading: shade body, then mid and lit shifted toward the light
-  ctx.globalAlpha = A; ctx.fillStyle = shadeC;
-  for (const [x, y, r] of puffs) { ellipse(ctx, x, y, r * 1.1, r); ctx.fill(); }
+  ctx.globalAlpha = A * 0.85; ctx.fillStyle = shadeC;
+  for (const [x, y, r] of puffs) { ellipse(ctx, x, y, r * 1.02, r * 0.92); ctx.fill(); }
   ctx.globalAlpha = A * 0.9; ctx.fillStyle = mid;
-  for (const [x, y, r] of puffs) { ellipse(ctx, x + dx * r * 0.14, y + dy * r * 0.14, r * 1.0, r * 0.9); ctx.fill(); }
+  for (const [x, y, r] of puffs) { ellipse(ctx, x + dx * r * 0.1, y + dy * r * 0.1, r * 0.98, r * 0.88); ctx.fill(); }
   ctx.globalAlpha = A * 0.95; ctx.fillStyle = lit;
-  for (const [x, y, r] of puffs) { ellipse(ctx, x + dx * r * 0.3, y + dy * r * 0.3, r * 0.84, r * 0.74); ctx.fill(); }
+  for (const [x, y, r] of puffs) { ellipse(ctx, x + dx * r * 0.24, y + dy * r * 0.24, r * 0.84, r * 0.74); ctx.fill(); }
+  // soften the silhouette edge
+  const sm = puff(mid);
+  if (sm) { ctx.globalAlpha = A * 0.35; for (const [x, y, r] of puffs) ctx.drawImage(sm, x - r * 1.3, y - r * 1.2, r * 2.6, r * 2.4); }
   // soft rim glow on the lit edge
   const rg = puff(rim);
   if (rg) { ctx.globalAlpha = A * 0.35; for (const [x, y, r] of puffs) ctx.drawImage(rg, x + dx * r * 0.5 - r * 0.8, y + dy * r * 0.5 - r * 0.7, r * 1.6, r * 1.4); }
@@ -358,7 +382,7 @@ export function cloudscape(ctx, w, hy, P, R, sun, U, opt = {}) {
   if (m === 'dusk' || m === 'ragnarok' || m === 'boss') streaks(ctx, w, hy * 0.25, hy * 0.97, P, R, Math.round(26 * w / 1000 + 10), P.cloudLit, P.cloudRim);
   const big = m === 'storm' ? 1.6 : m === 'night' ? 0.8 : 1;
   const warm = m === 'dusk' || m === 'boss' || m === 'ragnarok';
-  const count = Math.round((m === 'storm' ? 9 : warm ? 4 : 5) * Math.max(1, w / h * 0.75) * (opt.count || 1));
+  const count = Math.round((m === 'storm' ? 9 : warm ? 4 : 5) * Math.max(1, w / (hy * 1.9) * 0.75) * (opt.count || 1));
   for (let i = 0; i < count; i++) {
     // prefer the sides and the top: avoid the centre column
     let u = R();
@@ -375,7 +399,8 @@ export function cloudscape(ctx, w, hy, P, R, sun, U, opt = {}) {
     const g = ctx.createLinearGradient(0, 0, 0, hy * 0.45);
     g.addColorStop(0, rgba(P.cloudShade, 0.9)); g.addColorStop(1, rgba(P.cloudShade, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy * 0.45);
-    for (let i = 0; i < 10; i++) cloud(ctx, { x: R() * w, y: hy * (0.05 + R() * 0.15), w: w * (0.25 + R() * 0.2), h: hy * 0.12, n: 16, flat: false, alpha: 0.8 }, P, R, sx, sy, 0.1);
+    const nOver = Math.max(3, Math.round(w / (hy * 0.9)));
+    for (let i = 0; i < nOver; i++) cloud(ctx, { x: (i + R() * 0.6) / nOver * w, y: hy * (0.02 + R() * 0.1), w: w * (0.28 + R() * 0.15), h: hy * 0.2, n: 8, flat: false, alpha: 0.85, soft: true }, P, R, sx, sy, 0.1);
   }
 }
 
@@ -456,7 +481,7 @@ export function mountains(ctx, w, h, base, amp, scale, seed, P, R, o = {}) {
       const x0 = x + (R() - 0.5) * step * 2, y0 = y + R() * amp * 0.05;
       const top = y0 < snowLine;
       ctx.strokeStyle = top ? (facesSun ? snow : snowS) : (facesSun ? lit : dark);
-      ctx.globalAlpha = (0.2 + k * 0.4) * (top ? 0.85 : 0.5);
+      ctx.globalAlpha = (0.12 + k * 0.3) * (top ? 0.8 : 0.4);
       ctx.lineWidth = Math.max(0.8, step * (0.4 + R() * 0.8));
       ctx.beginPath(); ctx.moveTo(x0, y0);
       ctx.quadraticCurveTo(x0 + Math.cos(ang) * len * 0.5 + (R() - 0.5) * step * 3, y0 + Math.sin(ang) * len * 0.5, x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
@@ -525,10 +550,14 @@ export function pine(ctx, x, y, hgt, fill, R, lit) {
   }
   ctx.closePath(); ctx.fill();
   if (lit) {
-    ctx.strokeStyle = lit; ctx.lineWidth = Math.max(0.6, hgt * 0.02); ctx.globalAlpha = 0.6;
+    // light catching the tips of the tiers on the lit side
+    ctx.fillStyle = lit; ctx.globalAlpha = 0.3;
     ctx.beginPath();
-    for (let i = 1; i <= tiers; i++) { const t = i / tiers, yy = y - hgt + t * hgt * 0.92; ctx.moveTo(x, yy - hgt * 0.1); ctx.lineTo(x - wd * t * 0.8, yy + hgt * 0.02); }
-    ctx.stroke(); ctx.globalAlpha = 1;
+    for (let i = 1; i <= tiers; i++) {
+      const t = i / tiers, yy = y - hgt + t * hgt * 0.92, ww = wd * t * 0.8;
+      ctx.moveTo(x - ww * 0.35, yy - hgt * 0.03); ctx.lineTo(x - ww * 0.95, yy + hgt * 0.012); ctx.lineTo(x - ww * 0.5, yy + hgt * 0.004); ctx.closePath();
+    }
+    ctx.fill(); ctx.globalAlpha = 1;
   }
 }
 
@@ -711,6 +740,12 @@ export function lightPool(ctx, x, y, r, color, alpha, flat = 0.35) {
  * dir, col, rim (rim light colour), wade (0..1 fraction hidden), sit, cloak }.
  */
 export function figure(ctx, x, y, hgt, opt = {}) {
+  if (opt.rim) {
+    // rim light: the silhouette in the light colour, nudged toward the light, under the dark one
+    const off = Math.max(0.8, hgt * 0.018) * (opt.rimSide || -1);
+    figure(ctx, x + off, y - Math.abs(off) * 0.5, hgt, { ...opt, rim: null, col: opt.rim, shield: opt.shield ? opt.rim : null });
+    opt = { ...opt, rim: null, shieldRim: true };
+  }
   const s = hgt / 100, dir = opt.dir || 1, ph = opt.phase || 0;
   const col = opt.col || '#16121a';
   ctx.save();
@@ -767,13 +802,6 @@ export function figure(ctx, x, y, hgt, opt = {}) {
     ellipse(ctx, 0, 0, 7, 21); ctx.fillStyle = typeof sc === 'string' ? sc : col; ctx.fill();
     ctx.lineWidth = 1.6; ctx.strokeStyle = opt.rim || col; ctx.globalAlpha = 0.6; ctx.stroke(); ctx.globalAlpha = 1;
     ctx.restore();
-  }
-  if (opt.rim) {
-    // rim light on one edge
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.fillStyle = opt.rim; ctx.globalAlpha = 0.55;
-    ctx.fillRect(opt.rimSide > 0 ? 4 : -22, -110, 18, 112);
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
   ctx.restore();
 }
@@ -1104,28 +1132,33 @@ export function rain(ctx, w, h, t, U, n, wind = 0.25, alpha = 0.35, seed = 0) {
   ctx.restore();
 }
 
-/** Falling flakes: ash (grey), snow (white) or embers (glowing, rising when up=true). */
+/** Falling flakes: ash (grey), snow (white) or embers (glowing, rising). Batched into a few paths. */
 export function flakes(ctx, w, h, t, U, n, kind = 'ash', seed = 0) {
   ctx.save();
   const ember = kind === 'ember';
   if (ember) ctx.globalCompositeOperation = 'lighter';
+  const B = 3, paths = [];
+  for (let b = 0; b < B; b++) paths.push(new Path2D());
   for (let i = 0; i < n; i++) {
     const a = ((i * 0.7548776 + seed) % 1), b = ((i * 0.5698403 + seed * 0.7) % 1), c = (i * 0.3819) % 1;
     const sp = 0.04 + c * 0.06;
-    let y = ember ? (1 - ((b + t * sp * 1.2) % 1)) * (h + 40) - 20 : ((b + t * sp) % 1) * (h + 40) - 20;
+    const y = ember ? (1 - ((b + t * sp * 1.2) % 1)) * (h + 40) - 20 : ((b + t * sp) % 1) * (h + 40) - 20;
     const x = ((a * w + Math.sin(t * (0.5 + c) + i) * 30 * U + t * 25 * U * (ember ? 1 : 0.6)) % w + w) % w;
-    const s = (1.2 + c * 2.8) * U * 1.6;
-    if (ember) {
-      const fl = 0.5 + 0.5 * Math.sin(t * (6 + c * 8) + i);
-      ctx.fillStyle = c > 0.6 ? `rgba(255,210,120,${0.5 + fl * 0.5})` : `rgba(255,110,30,${0.4 + fl * 0.5})`;
-      ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
-      if (c > 0.9) { ctx.globalAlpha = 0.12; circle(ctx, x, y, s * 1.8); ctx.fill(); ctx.globalAlpha = 1; }
-    } else {
-      ctx.fillStyle = kind === 'snow' ? `rgba(240,245,250,${0.5 + c * 0.4})` : `rgba(${70 + c * 60},${60 + c * 50},${58 + c * 45},${0.5 + c * 0.4})`;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(t * (1 + c) + i);
-      ctx.fillRect(-s, -s * 0.5, s * 2, s);
-      ctx.restore();
+    const s = (ember ? 1.2 + c * 2.8 : 0.8 + c * 1.8) * U * 1.5;
+    const bucket = ember ? Math.min(B - 1, Math.floor((0.5 + 0.5 * Math.sin(t * (6 + c * 8) + i)) * B)) : Math.min(B - 1, Math.floor(c * B));
+    const p = paths[bucket];
+    if (ember) { p.rect(x - s * 0.5, y - s * 0.5, s, s); }
+    else {
+      const r = t * (1 + c) + i, cx = Math.cos(r) * s, sx = Math.sin(r) * s, cy = Math.cos(r) * s * 0.5, sy = Math.sin(r) * s * 0.5;
+      p.moveTo(x - cx + sy, y - sx - cy); p.lineTo(x + cx + sy, y + sx - cy); p.lineTo(x + cx - sy, y + sx + cy); p.lineTo(x - cx - sy, y - sx + cy); p.closePath();
     }
+  }
+  for (let b = 0; b < B; b++) {
+    const f = (b + 0.5) / B;
+    if (ember) ctx.fillStyle = b === 2 ? 'rgba(255,215,130,0.95)' : b === 1 ? 'rgba(255,140,50,0.75)' : 'rgba(255,90,20,0.5)';
+    else if (kind === 'snow') ctx.fillStyle = `rgba(240,245,250,${0.5 + f * 0.4})`;
+    else ctx.fillStyle = `rgba(${50 + f * 50 | 0},${42 + f * 40 | 0},${40 + f * 36 | 0},${0.35 + f * 0.3})`;
+    ctx.fill(paths[b]);
   }
   ctx.restore();
 }
@@ -1156,7 +1189,7 @@ export function paintify(ctx, w, h, R, opt = {}) {
   const x0 = opt.x || 0, y0 = opt.y || 0, rw = opt.w || w, rh = opt.h || h;
   const want = (rw * rh) / (opt.density || 36);
   const n = Math.min(want, 70000);
-  const size = (opt.size || 1) * Math.max(1.2, Math.min(w, h) / 520) * Math.sqrt(want / n);
+  const size = (opt.size || 1) * Math.max(1.2, Math.min(w, h) / 520) * Math.min(1.3, Math.sqrt(want / n));
   const alpha = opt.alpha || 0.5;
   const lum = (i) => data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
   const st = Math.max(1, Math.round(2 * k)) * 4, row = W * 4;
@@ -1184,8 +1217,13 @@ export function paintify(ctx, w, h, R, opt = {}) {
 /** Final mood grade and vignette (static, in drawBack). */
 export function grade(ctx, w, h, P) {
   if (P.grade) {
-    ctx.save(); ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = rgba(P.grade[0], P.grade[1] * 2); ctx.fillRect(0, 0, w, h);
+    ctx.save();
+    if (P.atop) {
+      // layer with transparency: darken-tint only where it has pixels
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = rgba(shade(P.grade[0], -0.5), P.grade[1] * 1.2);
+    } else { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = rgba(P.grade[0], P.grade[1] * 2); }
+    ctx.fillRect(0, 0, w, h);
     ctx.restore();
   }
   vignette(ctx, w, h, P.vig);

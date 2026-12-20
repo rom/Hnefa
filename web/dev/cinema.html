@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hnefa! film preview</title>
+<link rel="stylesheet" href="cinema.css"></head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <select id="film"></select>
+  <button id="play" type="button">▶</button>
+  <input id="scrub" type="range" min="0" max="10" step="0.01" value="0">
+  <span id="time">0.00</span>
+  <button id="lang" type="button">EN</button>
+  <input id="name" type="text" placeholder="player name" size="10">
+  <label><input id="rm" type="checkbox"> reduced motion</label>
+  <label><input id="snd" type="checkbox"> sound</label>
+</div>
+<script type="module" src="cinema.js"></script>
+</body></html>

@@ -661,11 +661,13 @@ function placeBubble(app, which, el) {
   const slot = app.charSlots?.[which];
   const c = app.chars[which];
   if (!slot || !c) return;
-  const sc = slot.h * (c.boss ? 1.15 : 1) / c.art.height;
+  const sc = slot.h * (c.boss ? 1.02 : 1) / c.art.height;
   const headY = slot.y + (c.art.head.y - c.art.head.r * 1.3) * sc;
   const x = slot.x;
   el.style.left = Math.round(Math.max(8, Math.min(app.w - 8, x))) + 'px';
-  el.style.top = Math.round(Math.max(app.portrait ? 70 : 64, headY)) + 'px';
+  const hb = document.querySelector('#hud .hud-top');
+  const minTop = (hb && hb.offsetHeight ? hb.getBoundingClientRect().bottom : 64) + 6 + el.offsetHeight + 12;
+  el.style.top = Math.round(Math.max(minTop, headY)) + 'px';
 }
 export function positionBubbles(app) {
   for (const w of ['left', 'right']) $('#bubbles')?.querySelectorAll('.bubble.' + w).forEach((el) => placeBubble(app, w, el));

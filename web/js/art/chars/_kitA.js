@@ -155,7 +155,7 @@ export function linenPat(ctx) {
   });
 }
 /** Overlay a pattern on the current path. */
-export function texture(ctx, pat, alpha = 1) { if (globalThis.__nt) return;
+export function texture(ctx, pat, alpha = 1) {
   if (!pat) return;
   ctx.save(); ctx.globalAlpha *= alpha; ctx.fillStyle = pat; ctx.fill(); ctx.restore();
 }
@@ -184,7 +184,7 @@ export function shape(ctx, path, o) {
   }
 }
 /** Inside an existing clip: paint the part of the clip not covered by the path shifted by (dx, dy). */
-export function crescent(ctx, path, color, dx, dy) { if (globalThis.__nc) return;
+export function crescent(ctx, path, color, dx, dy) {
   ctx.save();
   ctx.translate(dx, dy);
   path();

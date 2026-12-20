@@ -202,7 +202,7 @@ export const STYLES = {
     tension: { framedrumhi: '5454545454545454', wardrumlo: 'x.......x.......', stomp: '..........x.....' },
     drone: 'bowdrone', chant: 'hu', horn: { inst: 'warhorn', every: 8, call: 'double', first: true },
     amb: [{ x: 'waves', every: 4, p: 0.6, d: 3, v: 0.35 }, { x: 'raven', every: 4, p: 0.25, d: 1, v: 0.35 }],
-    mix: { lead: 0.5, lead2: 0.4, comp: 0.45, pad: 0.3, bass: 0.38, drums: 0.24, drone: 0.12, choir: 0.7, horn: 0.7, accent: 0.4 }, rev: 0.28,
+    mix: { lead: 0.5, lead2: 0.4, comp: 0.45, pad: 0.3, bass: 0.38, drums: 0.24, drone: 0.12, choir: 0.7, horn: 0.7, accent: 0.4 }, level: 0.92, rev: 0.28,
   },
   // the tent camp at night: slow campfire lyre, bowed tagelharpa, crackling fire
   camp: {
@@ -219,7 +219,7 @@ export const STYLES = {
     tension: { handdrum: '3333333333333333', handdrumlo: '..........5.....', framedrum: '............5...' },
     drone: 'bowdrone', chant: null, horn: null,
     amb: [{ x: 'fire', every: 1, p: 1, d: 1.1, v: 0.6 }, { x: 'wolf', every: 8, p: 0.35, d: 3, v: 0.3 }],
-    mix: { lead: 0.5, lead2: 0.4, comp: 0.36, pad: 0.16, bass: 0.4, drums: 0.7, drone: 0.18, accent: 0.36 }, rev: 0.34,
+    mix: { lead: 0.5, lead2: 0.4, comp: 0.36, pad: 0.16, bass: 0.4, drums: 0.7, drone: 0.18, accent: 0.36 }, level: 1.2, rev: 0.34,
   },
   // Icelandic wilderness: sparse and airy, drones, bowed harmonics, wind, bone flute
   iceland: {
@@ -235,7 +235,7 @@ export const STYLES = {
     tension: { framedrumhi: '..3...3...3...3.', framedrum: '7.......5.......', rattle: '3232323232323232' },
     drone: 'bowdrone', chant: null, horn: { inst: 'lur', every: 32, call: 'low', first: false },
     amb: [{ x: 'wind', every: 2, p: 1, d: 2.6, v: 0.6 }, { x: 'raven', every: 4, p: 0.3, d: 1, v: 0.3 }],
-    mix: { lead: 0.62, lead2: 0.45, comp: 0.6, pad: 0.3, bass: 0.5, drums: 0.6, drone: 0.2, horn: 0.45, accent: 0.6 }, rev: 0.55,
+    mix: { lead: 0.62, lead2: 0.45, comp: 0.6, pad: 0.3, bass: 0.5, drums: 0.6, drone: 0.2, horn: 0.45, accent: 0.6 }, level: 1.3, rev: 0.55,
   },
   // by the fjord: melancholic Hardanger-fiddle melody in 3/4, harp, gentle lapping water
   fjord: {
@@ -251,7 +251,7 @@ export const STYLES = {
     tension: { handdrum: '434343434343', framedrum: '........6...', handdrumlo: '6...........' },
     drone: null, chant: null, horn: null,
     amb: [{ x: 'lap', every: 2, p: 1, d: 2.5, v: 0.5 }, { x: 'seagull', every: 2, p: 0.15, d: 1, v: 0.3 }],
-    mix: { lead: 0.55, lead2: 0.4, comp: 0.36, pad: 0.3, bass: 0.32, drums: 0.6, accent: 0.6 }, rev: 0.42, delay: 0.12,
+    mix: { lead: 0.55, lead2: 0.4, comp: 0.36, pad: 0.3, bass: 0.32, drums: 0.6, accent: 0.6 }, level: 1.25, rev: 0.42, delay: 0.12,
   },
   // the great hall feast: mead-hall singalong, stomp-stomp-clap, lyre strums, choir 'hey!'
   greathall: {
@@ -708,9 +708,10 @@ export function compose(style, seed, opts = {}) {
   song.bassPat = S.bassPat;
   song.drumSet = r.int(0, S.drums.length - 1);
   song.mix = { ...DEFAULT_MIX, ...(S.mix || {}) };
-  if (boss) { song.mix.drums *= 1.1; song.mix.pad = Math.max(song.mix.pad || 0, 0.14); }
+  if (boss) { song.mix.drums = 0.32; song.mix.stabs = 0.45; song.mix.ost = 0.3; song.mix.horn = 0.6; song.mix.choir = 0.6; song.mix.pad = Math.max(song.mix.pad || 0, 0.25); }
   if (opts.calm) { song.mix.drums *= 0.6; song.mix.lead *= 0.9; }
-  if (opts.mixScale) for (const k in song.mix) song.mix[k] *= opts.mixScale;
+  const level = (S.level || 1) * (opts.mixScale || 1); // per-style loudness trim (calm styles are lifted a little)
+  if (level !== 1) for (const k in song.mix) song.mix[k] *= level;
   song.reverb = S.rev || 0.25;
   song.delay = S.delay || 0;
   song.chant = S.chant || null;
@@ -885,12 +886,12 @@ export function levelSeed(level, style) { return hash('level', level, style) % 1
 /** Composition options for each fixed track id. */
 export function trackSpec(id) {
   switch (id) {
-    case 'title': return { style: 'valhalla', seed: 4242, opts: { mode: 'dorian', key: 2, tempo: 76, intro: 'swell', lead: 'horn', label: 'title' } };
+    case 'title': return { style: 'valhalla', seed: 4242, opts: { mode: 'dorian', key: 2, tempo: 76, intro: 'swell', lead: 'horn', mixScale: 1.35, label: 'title' } };
     case 'menu': return { style: 'camp', seed: 1717, opts: { mode: 'dorian', key: 9, tempo: 70, calm: true, lead: 'tagelharpa', label: 'menu' } };
     case 'victory': return { style: 'greathall', seed: 777, opts: { mode: 'mixolydian', key: 7, tempo: 116, intro: 'fanfare', mixScale: 1.15, label: 'victory' } };
-    case 'defeat': return { style: 'fjord', seed: 666, opts: { mode: 'aeolian', key: 4, tempo: 68, intro: 'sad', calm: true, lead: 'hardanger', label: 'defeat' } };
-    case 'ending': return { style: 'mega', seed: 4040, opts: { mega: true, mode: 'mixolydian', key: 2, tempo: 84, intro: 'swell', label: 'ending' } };
-    case 'film-intro': return { style: 'longship', seed: 1001, opts: { mode: 'dorian', key: 4, tempo: 78, intro: 'swell', label: 'film-intro' } };
+    case 'defeat': return { style: 'fjord', seed: 666, opts: { mode: 'aeolian', key: 4, tempo: 68, intro: 'sad', calm: true, lead: 'hardanger', mixScale: 1.3, label: 'defeat' } };
+    case 'ending': return { style: 'mega', seed: 4040, opts: { mega: true, mode: 'mixolydian', key: 2, tempo: 84, intro: 'swell', mixScale: 1.2, label: 'ending' } };
+    case 'film-intro': return { style: 'longship', seed: 1001, opts: { mode: 'dorian', key: 4, tempo: 78, intro: 'swell', mixScale: 1.35, label: 'film-intro' } };
     case 'film-boss': return { style: 'raid', seed: 1313, opts: { boss: true, mode: 'phrygian', key: 4, tempo: 132, label: 'film-boss' } };
     case 'demo': return { style: 'village', seed: 2024, opts: { mode: 'mixolydian', key: 5, tempo: 114, label: 'demo' } };
     default: return null;

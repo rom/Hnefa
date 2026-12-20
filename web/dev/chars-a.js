@@ -1,4 +1,3 @@
-if (new URLSearchParams(location.search).get('nc')) globalThis.__nc = 1; if (new URLSearchParams(location.search).get('nt')) globalThis.__nt = 1;
 // Dev preview of the group A characters (not shipped).
 // URL params: ids=sigrid,ulf  h=200 (figure height px)  cols=all|moods|actions  t=seconds  anim=1  big=1
 const ALL = ['sigrid', 'ulf', 'thora', 'eirik', 'gunnar'];
@@ -36,7 +35,8 @@ function frame(t) {
       const x = 10 + i * cw + cw / 2, y = 10 + r * ch + ch - 22;
       ctx.fillStyle = (i + r) % 2 ? '#525861' : '#575d66'; ctx.fillRect(10 + i * cw, 10 + r * ch, cw, ch);
       ctx.save(); ctx.beginPath(); ctx.rect(10 + i * cw, 10 + r * ch, cw, ch); ctx.clip();
-      if (P.get('face')) { const sc = (cw * 0.42) / m.head.r; ctx.translate(x, 10 + r * ch + ch * 0.45); ctx.scale(sc, sc); ctx.translate(-m.head.x, -m.head.y); }
+      if (P.get('portrait')) { const rr = Math.min(cw, ch) * 0.4, cx = x, cy = 10 + r * ch + ch / 2; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7); ctx.clip(); ctx.fillStyle = '#2a2e36'; ctx.fill(); const hd = m.head, sc = rr / (hd.r * 2.1); ctx.translate(cx, cy + rr * 0.15); ctx.scale(sc, sc); ctx.translate(-hd.x, -hd.y); }
+      else if (P.get('face')) { const sc = (cw * 0.42) / m.head.r; ctx.translate(x, 10 + r * ch + ch * 0.45); ctx.scale(sc, sc); ctx.translate(-m.head.x, -m.head.y); }
       else { ctx.translate(x, y); const sc = H / m.height; ctx.scale(sc, sc); }
       try { m.draw(ctx, state(c, t)); } catch (e) { console.error(id, c.label, e); }
       ctx.restore();

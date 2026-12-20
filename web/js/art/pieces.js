@@ -30,7 +30,7 @@
 // costs ~3 drawImage calls per piece. Other poses are drawn live.
 
 import {
-  TAU, clamp, lerp, smooth, easeIn, easeOut, easeInOut, bump, noise1, mix, shade, rgba, ellipse, circle, limb,
+  TAU, clamp, lerp, smooth, easeIn, easeOut, easeInOut, bump, mix, shade, rgba, ellipse, circle, limb,
 } from './kit.js';
 
 export const FEET_Y = 13;
@@ -41,6 +41,8 @@ export const KIND_OF = { 1: 'att', 2: 'def', 3: 'king', att: 'att', def: 'def', 
 const INK = '#1a110b';
 const SKINS = ['#e8b48e', '#d89c74', '#efc29e'];
 const KING_SCALE = 1.13;
+/** drawPiece() draws figurines this much larger than the 100-unit layout (fills the square nicely). */
+export const PIECE_SCALE = 1.1;
 
 // ------------------------------------------------------------------ palettes
 
@@ -169,18 +171,18 @@ function idleRig(r, K, u, seed) {
   // u: idle loop phase 0..1 (6 s); small motions only so cached frames cross-fade cleanly
   const s = seed * 1.7;
   const w = u * TAU;
-  r.lean = 0.028 * Math.sin(w + s) + 0.012 * Math.sin(w * 2);
+  r.lean = 0.018 * Math.sin(w + s) + 0.008 * Math.sin(w * 2);
   r.bodyX = 0.6 * Math.sin(w + s);
   // glance: forward, look back over the shoulder, return, then at the board
-  const g1 = smooth((u - 0.22) / 0.08) - smooth((u - 0.42) / 0.08);
-  const g2 = smooth((u - 0.62) / 0.08) - smooth((u - 0.8) / 0.08);
+  const g1 = smooth((u - 0.2) / 0.11) - smooth((u - 0.42) / 0.11);
+  const g2 = smooth((u - 0.62) / 0.11) - smooth((u - 0.82) / 0.11);
   r.look = 0.35 - 1.2 * g1 + 0.35 * g2;
   r.lookY = 0.5 * g2;
-  r.headX = 0.7 * (r.look - 0.35);
-  r.headRot = -0.07 * g1 + 0.05 * g2;
+  r.headX = 0.45 * (r.look - 0.35);
+  r.headRot = -0.04 * g1 + 0.03 * g2;
   r.headY = 0.4 * g2;
   // shield bump/tap and weapon re-grip
-  const tap = bump(clamp((u - 0.52) / 0.07)) + bump(clamp((u - 0.6) / 0.07));
+  const tap = bump(clamp((u - 0.5) / 0.1)) + bump(clamp((u - 0.61) / 0.1));
   const A = REST[K];
   r.hx = A[0] - tap * (K === 'def' ? 1 : 2.2) + 0.4 * Math.sin(w * 2 + s);
   r.hy = A[1] - tap * 0.6;
@@ -1205,8 +1207,6 @@ function paintFigure(ctx, K, P, r, d) {
   drawLeg(ctx, P, 4.6 + bx, hipY, r.l1x + bx * 0.5, r.l1y, r.k1 ? [r.k1[0] + bx, r.k1[1]] : null, false, d, lw);
   // upper body
   ctx.save(); upper();
-  ctx.translate(0, r.squat > 0 ? 0 : 0);
-  ctx.save(); ctx.translate(0, r.squat); ctx.restore();
   shieldArm(ctx, K, P, r, d, lw);
   torso(ctx, K, P, r, d, lw);
   shoulderGear(ctx, K, P, r, d, lw);
@@ -1223,7 +1223,7 @@ function paintFigure(ctx, K, P, r, d) {
 // ------------------------------------------------------------------ frame cache
 
 const LOOPS = {
-  idle: { L: 6, F: 16, fade: true },
+  idle: { L: 6, F: 32, fade: true },
   cheer: { L: 0.9, F: 12, fade: false },
   kneel: { L: 4, F: 6, fade: true },
 };
@@ -1237,7 +1237,7 @@ const BASE_EXT = [-44, -6, 50, 40];
 const cache = new Map();
 const MAX_SETS = 48;
 let budgetT = 0, budget = 0;
-const BUDGET = 8; // frame renders per ~16 ms
+const BUDGET = 3; // frame renders per ~16 ms (keeps cache-fill spikes small)
 
 function mkCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
@@ -1371,7 +1371,7 @@ function paintShadowScaled(ctx, K, lift, fall) {
 export function drawPiece(ctx, kind, size, theme, st = tmpSt) {
   const K = KIND_OF[kind];
   if (!K || !theme) return;
-  const k = size / 100;
+  const k = (size / 100) * PIECE_SCALE;
   const m = ctx.getTransform();
   const s = Math.hypot(m.a, m.b) * k; // device px per unit
   const q = st.quality == null ? 2 : st.quality;
@@ -1389,7 +1389,7 @@ export function drawPiece(ctx, kind, size, theme, st = tmpSt) {
     ctx.restore();
     return;
   }
-  const v = (st.variant || 0) % 3;
+  const v = (st.variant || 0) % 2; // two looks per side keep the frame cache small
   const P = palette(theme, K, v);
   const sq = Math.round(s * 1000) / 1000;
   if (st.alpha != null && st.alpha < 1) ctx.globalAlpha *= Math.max(0, st.alpha);

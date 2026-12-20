@@ -197,11 +197,11 @@ function draw(ctx, s) {
   if (m === 'taunt') { const k = smooth(P.moodT / 0.4); lA = lerp(lA, 0.95, k); lB = lerp(lB, 2.1, k); lHand = 'open'; lCurl = 0.5 + 0.5 * Math.sin(t * 8); }
   if (m === 'surprised') { const k = smooth(P.moodT / 0.2); lA = lerp(lA, 1.4, k); lB = lerp(lB, 0.5, k); lHand = 'open'; }
   if (m === 'sad' || m === 'lose') { lA = lerp(lA, 0.15, P.droop); lB = lerp(lB, 0.3, P.droop); oA -= 0.06 * P.droop; }
-  const pl = P.place; rA = lerp(rA, 1.0, pl); rB = lerp(rB, 0.6, pl); oA = lerp(oA, -1.3, pl); up = lerp(up, 40, pl); down = lerp(down, 190, pl);
+  const pl = P.place; rA = lerp(rA, 1.0, pl); rB = lerp(rB, 0.6, pl); oA = lerp(oA, -1.3, pl); up = lerp(up, 90, pl); down = lerp(down, 125, pl);
   const wu = P.windup, st = P.strike;
   if (wu > 0 || st > 0) {
-    rA = lerp(lerp(rA, 2.9, wu), 1.25, st); rB = lerp(lerp(rB, 0.2, wu), 0.1, st);
-    oA = lerp(lerp(oA, 2.9, wu), 4.6, st); up = lerp(up, 40, Math.max(wu, st)); down = lerp(down, 190, Math.max(wu, st));
+    rA = lerp(lerp(rA, 2.9, wu), 1.05, st); rB = lerp(lerp(rB, 0.2, wu), 0.1, st);
+    oA = lerp(lerp(oA, 2.9, wu), 4.6, st); up = lerp(up, lerp(40, 90, st), Math.max(wu, st)); down = lerp(down, lerp(190, 125, st), Math.max(wu, st));
     lA = lerp(lA, 2.4, wu); lB = lerp(lB, 0.4, wu);
   }
   const ch = P.cheer; rA = lerp(rA, 2.8, ch); rB = lerp(rB, 0.35, ch); oA = lerp(oA, 0.15, ch); lA = lerp(lA, 2.7, ch); lB = lerp(lB, 0.4, ch); if (ch > 0.4) lHand = 'fist';
@@ -354,6 +354,6 @@ export default {
   boss: false,
   height: 400,
   width: 330,
-  head: { x: 0, y: -310, r: 62 },
+  head: { x: 0, y: -306, r: 56 },
   draw,
 };

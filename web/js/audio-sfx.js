@@ -125,8 +125,8 @@ export const SFX = {
   },
   // sword: swish and a ringing blade
   sword(k, t) {
-    k.sweep(t, { f0: 1200, f1: 6000, f2: 2500, dur: 0.22, peak: 0.2, q: 2, a: 0.08 });
-    k.metal(t + 0.16, { f: 1850, peak: 0.16, d: 1.1, ratios: [1, 1.51, 2.63, 4.12, 5.9] });
+    k.sweep(t, { f0: 1200, f1: 6000, f2: 2500, dur: 0.22, peak: 0.3, q: 2, a: 0.08 });
+    k.metal(t + 0.16, { f: 1850, peak: 0.26, d: 1.1, ratios: [1, 1.51, 2.63, 4.12, 5.9] });
     k.sweep(t + 0.16, { f0: 7000, f1: 4000, dur: 0.3, peak: 0.06, type: 'highpass', q: 0.7 });
   },
   // war horn call

@@ -14,14 +14,15 @@ const HAIR = '#1c1c24', HAIR_L = '#6a7290';
 const SILVER = '#d8dde6';
 const WOOL = '#262a30', LEATHER = '#3a2a20';
 const RIM = '#bcd2ff';
+const FEATHC = Array.from({ length: 8 }, (_, i) => mix('#08090e', FEATH_L, (i / 7) * 0.5));
 const RF = randTable(3001, 200), RC = randTable(3002, 80), RP = randTable(3003, 120);
 
 const FACE = {
-  idle: { browR: -0.15, browT: 0.25, lid: 0.32, curve: -0.1, open: 0.02, asym: 0.15, teeth: 0.4, round: 0, squint: 0.15, tilt: 0 },
-  think: { browR: 0.1, browT: -0.15, lid: 0.45, curve: -0.2, open: 0, asym: -0.5, teeth: 0, round: 0, squint: 0.35, tilt: 0.07 },
+  idle: { browR: -0.15, browT: 0.25, lid: 0.45, curve: -0.1, open: 0.02, asym: 0.15, teeth: 0.4, round: 0, squint: 0.3, tilt: 0 },
+  think: { browR: 0.1, browT: -0.15, lid: 0.55, curve: -0.2, open: 0, asym: -0.5, teeth: 0, round: 0, squint: 0.35, tilt: 0.07 },
   happy: { browR: 0.25, browT: 0.05, lid: 0.15, curve: 0.75, open: 0.25, asym: 0.2, teeth: 1, round: 0, squint: 0.45, tilt: -0.04 },
   sad: { browR: 0.2, browT: -0.45, lid: 0.5, curve: -0.6, open: 0.04, asym: 0, teeth: 0, round: 0, squint: 0, tilt: 0.08 },
-  angry: { browR: -0.8, browT: 0.6, lid: 0.3, curve: -0.6, open: 0.55, asym: 0, teeth: 1, round: 0, squint: 0.2, tilt: 0 },
+  angry: { browR: -0.8, browT: 0.6, lid: 0.4, curve: -0.6, open: 0.55, asym: 0, teeth: 1, round: 0, squint: 0.2, tilt: 0 },
   taunt: { browR: 0.35, browT: 0.35, lid: 0.45, curve: 0.55, open: 0.12, asym: 0.9, teeth: 1, round: 0, squint: 0.35, tilt: -0.08 },
   surprised: { browR: 0.9, browT: -0.1, lid: 0, curve: 0, open: 0.55, asym: 0, teeth: 0.3, round: 0.8, squint: 0, tilt: 0.02 },
   win: { browR: 0.4, browT: 0.2, lid: 0.1, curve: 0.9, open: 0.7, asym: 0, teeth: 1, round: 0, squint: 0.4, tilt: -0.08 },
@@ -361,7 +362,7 @@ function draw(ctx, s) {
   toward(B, { ax: -100, ay: -540, aa: -Math.PI / 2 + 0.05, onPole: 0, lx: 170, ly: -520, lc: 1, la: -1.4 }, A.cheer);
   toward(B, { onPole: 0, lx: 200, ly: -330, lc: 0.85, lp: 1, la: 0.4 }, A.place);
   toward(B, { onPole: 0, lx: 70, ly: -480, lc: 0.4, la: -2.4, lean: -0.08 }, A.hit);
-  toward(B, { ax: -112, ay: -250, aa: -Math.PI / 2 + 0.06, onPole: 0, lx: 70, ly: -170, lc: 0.5, la: 1.4, lean: 0.1 }, kneel);
+  toward(B, { ax: -112, ay: -392, aa: -Math.PI / 2 + 0.06, onPole: 0, lx: 70, ly: -170, lc: 0.5, la: 1.4, lean: 0.1 }, kneel);
 
   ctx.save();
   const ent = A.enter;
@@ -411,9 +412,7 @@ function draw(ctx, s) {
         const xx = -180 + c * 32 + (r % 2) * 16 + wind * (r / rows) + Math.sin(t * 2 + r + c) * 1.5;
         const sh = Math.sin(t * 1.3 + c * 0.7 + r * 0.9) * 0.5 + 0.5;
         ctx.beginPath(); ctx.moveTo(xx - 16, yy); ctx.quadraticCurveTo(xx - 18, yy + 40, xx, yy + 64); ctx.quadraticCurveTo(xx + 18, yy + 40, xx + 16, yy); ctx.closePath();
-        const fgr = ctx.createLinearGradient(xx - 16, yy, xx + 16, yy + 60);
-        fgr.addColorStop(0, mix('#0a0c12', FEATH_L, sh * 0.6)); fgr.addColorStop(1, '#07080c');
-        ctx.fillStyle = fgr; ctx.fill();
+        ctx.fillStyle = FEATHC[Math.min(7, (sh * 8) | 0)]; ctx.fill();
         ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.lineWidth = 1.4; ctx.stroke();
         ctx.strokeStyle = rgba(SHEEN, 0.15 + sh * 0.35); ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.moveTo(xx, yy + 2); ctx.quadraticCurveTo(xx + 2, yy + 34, xx, yy + 60);
@@ -465,7 +464,7 @@ function draw(ctx, s) {
   tg.addColorStop(0, MAIL_D); tg.addColorStop(0.4, MAIL); tg.addColorStop(0.65, '#3c4454'); tg.addColorStop(1, MAIL_D);
   paint(ctx, { fill: tg, ink: INK, lw: 3.2, rim: RIM, rimA: 0.5, dark: '#000000', darkA: 0.5, cx: 0, cy: -320, R: 170, band: 16, ang: -0.7 });
   ctx.save(); torsoPath(); ctx.clip();
-  mailRings(ctx, -110, -490, 220, 330, q > 1 ? 4.6 : 6.5, 'rgba(0,0,0,0.85)', q > 0 ? 'rgba(130,150,190,0.5)' : null, t * 0.1);
+  mailRings(ctx, -104, -490, 208, 330, q > 1 ? 5.4 : 7, 'rgba(0,0,0,0.85)', q > 0 ? 'rgba(130,150,190,0.5)' : null, t * 0.1);
   // pectoral volume + specular sheen
   const pg = ctx.createRadialGradient(-30, -400, 4, -10, -380, 110);
   pg.addColorStop(0, 'rgba(170,190,230,0.3)'); pg.addColorStop(1, 'rgba(170,190,230,0)');
@@ -511,7 +510,7 @@ function draw(ctx, s) {
       const xx = -112 + c * 20 + (r % 2) * 10, yy = -488 + by + r * 22 + Math.sin(c / 11 * Math.PI) * 10 * r;
       const sh = Math.sin(t * 1.4 + c * 0.8 + r * 2) * 0.5 + 0.5;
       ctx.beginPath(); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + 10, yy + 16, xx + 2, yy + 34); ctx.quadraticCurveTo(xx - 8, yy + 16, xx, yy);
-      ctx.fillStyle = mix('#10131c', FEATH_L, sh * 0.55); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = FEATHC[Math.min(7, (sh * 8) | 0)]; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 1; ctx.stroke();
       ctx.strokeStyle = rgba(SHEEN, 0.2 + sh * 0.35); ctx.beginPath(); ctx.moveTo(xx, yy + 3); ctx.lineTo(xx + 2, yy + 30); ctx.stroke();
     }
   }
@@ -650,6 +649,6 @@ export default {
   boss: true,
   height: 640,
   width: 440,
-  head: { x: 0, y: -545, r: 70 },
+  head: { x: 0, y: -528, r: 64 },
   draw,
 };

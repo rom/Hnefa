@@ -9,6 +9,7 @@
 //   pointerDown(x, y), pointerMove(x, y) -> true while dragging,
 //   pointerUp() -> true when the gesture was a drag (suppress the click),
 //   wheel(deltaY), pinch(scaleRatio)
+//   setAnimSpeed(k), stats()
 //   onEvent = (name, info) => {}  // 'step' 'land' 'swing' 'hit' 'fall' 'king-fall' 'escape' 'spawn'
 import * as THREE from '../vendor/three/three.module.min.js';
 import { buildFigure, figureMaterial, figureDepthMaterial, buildBoard } from './board3d-models.js';
@@ -21,7 +22,7 @@ const KINDS = { 1: 'att', 2: 'def', 3: 'king' };
 const PART_NAMES = ['body', 'head', 'weapon', 'shield'];
 const PRESETS = [
   { name: 'player', yaw: 0, pitch: 0.9, fov: 30 },
-  { name: 'top', yaw: 0, pitch: 1.5, fov: 30 },
+  { name: 'top', yaw: 0, pitch: 1.36, fov: 28 },
   { name: 'low', yaw: 0.42, pitch: 0.5, fov: 34 },
   { name: 'orbit', yaw: 0, pitch: 0.78, fov: 30, spin: 0.11 },
 ];
@@ -87,13 +88,20 @@ export class Board3D {
     this.canvas = glCanvas;
     this.busy = false;
     this.onEvent = null;
+    this.speed = 1; // animation speed multiplier (setAnimSpeed)
     this.quality = 2;
     this.W = glCanvas.clientWidth || 800; this.H = glCanvas.clientHeight || 600; this.dpr = 1;
     this.rect = { x: 0, y: 0, w: this.W, h: this.H };
     this.time = 0;
     this.rand = rng(20251220);
 
-    const r = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    // Create (or re-use) the WebGL2 context ourselves so that a view re-created
+    // on the same canvas starts from clean pixel-store state.
+    const gl = glCanvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance', stencil: false });
+    if (!gl) throw new Error('Board3D: WebGL2 is not available');
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const r = new THREE.WebGLRenderer({ canvas: glCanvas, context: gl, alpha: true, antialias: true, premultipliedAlpha: true });
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -109,7 +117,7 @@ export class Board3D {
     this.scene.environmentIntensity = 0.55;
 
     // Lights: warm key with soft shadows, cool fill, cool rim, a flash light.
-    this.key = new THREE.DirectionalLight('#ffd9a8', 2.9);
+    this.key = new THREE.DirectionalLight('#ffd9a8', 2.6);
     this.key.castShadow = true;
     this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.018;
     this.scene.add(this.key, this.key.target);
@@ -163,8 +171,9 @@ export class Board3D {
   setVariant(spec) {
     const n = spec.n;
     const c = (n - 1) >> 1;
-    const throne = spec.throne === false ? -1 : (spec.throneIdx ?? c * n + c);
-    const corners = spec.escape === 'edge' || spec.corners === false ? [] : [0, n - 1, n * n - n, n * n - 1];
+    // mirrors engine.geometry(): throne and corner refuges are independent of the escape rule
+    const throne = spec.throne === false ? -1 : c * n + c;
+    const corners = spec.corners === false ? [] : [0, n - 1, n * n - n, n * n - 1];
     this.spec = { n, throne, corners, escape: spec.escape || 'corner', id: spec.id };
     this.n = n;
     for (const p of this.pieces) p.dead = true;
@@ -218,7 +227,10 @@ export class Board3D {
     for (const o of this._hlDispose) o.dispose();
     this._clearHint();
     this.env.dispose(); this.depthMat.dispose();
+    this.renderer.renderLists.dispose();
     this.renderer.dispose();
+    const gl = this.renderer.getContext();
+    if (gl) { gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); }
     this.pieces = []; this.timeline = [];
   }
 
@@ -327,8 +339,10 @@ export class Board3D {
   sync(st) {
     if (!st) return;
     this._finishAnimations();
-    if (!this.spec || st.n !== this.n) {
-      this.setVariant({ n: st.n, escape: st.escape, throne: st.throne >= 0, corners: (st.corners || []).length > 0 });
+    const sc = st.corners || [];
+    if (!this.spec || st.n !== this.n || (st.throne ?? this.spec.throne) !== this.spec.throne
+      || sc.length !== this.spec.corners.length || (st.escape && st.escape !== this.spec.escape)) {
+      this.setVariant({ n: st.n, id: this.spec && this.spec.id, escape: st.escape || 'corner', throne: st.throne !== undefined ? st.throne >= 0 : true, corners: sc.length > 0 });
     }
     this.stateRef = st;
     this.lastMove = st.lastMove || null;
@@ -546,6 +560,9 @@ export class Board3D {
     }
   }
 
+  /** Animation speed multiplier (1 normal, 2 fast, 4 very fast). */
+  setAnimSpeed(k) { this.speed = clamp(+k || 1, 0.25, 8); }
+
   // ------------------------------------------------------------ camera
 
   cycleCamera() { return this.setCamera((this.preset + 1) % PRESETS.length); }
@@ -703,9 +720,9 @@ export class Board3D {
     };
     const plane = (s) => { const g = new THREE.PlaneGeometry(s, s); g.rotateX(-Math.PI / 2); g.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(4), 1)); this._hlDispose.push(g); return g; };
     // legal targets: instanced glowing rune discs
-    const tg = plane(0.78);
+    const tg = plane(0.62);
     tg.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(400), 1));
-    this.tgMat = hlMat(tx.disc, 0.35, 0.75);
+    this.tgMat = hlMat(tx.disc, 0.35, 0.5);
     this.tgMesh = new THREE.InstancedMesh(tg, this.tgMat, 400);
     this.tgMesh.count = 0; this.tgMesh.frustumCulled = false; this.tgMesh.renderOrder = 5;
     this.fxGroup.add(this.tgMesh);
@@ -727,11 +744,19 @@ export class Board3D {
     this.curMesh = new THREE.Mesh(plane(1.0), this.curMat); this.curMesh.renderOrder = 6;
     this.hovMat = hlMat(tx.square, 0, 0.35);
     this.hovMesh = new THREE.Mesh(plane(0.94), this.hovMat); this.hovMesh.renderOrder = 4;
-    this.lmFromMat = hlMat(tx.square, 0, 0.28);
-    this.lmToMat = hlMat(tx.square, 0, 0.5);
+    this.lmFromMat = hlMat(tx.frame, 0, 0.35);
+    this.lmToMat = hlMat(tx.frame, 0, 0.7);
     this.lmFrom = new THREE.Mesh(plane(0.92), this.lmFromMat); this.lmTo = new THREE.Mesh(plane(0.92), this.lmToMat);
     this.lmFrom.renderOrder = this.lmTo.renderOrder = 3;
     for (const m of [this.selMesh, this.pillar, this.curMesh, this.hovMesh, this.lmFrom, this.lmTo]) { m.visible = false; this.fxGroup.add(m); }
+    // soft contact shadows under every figure (instanced)
+    const cg = new THREE.PlaneGeometry(1, 1); cg.rotateX(-Math.PI / 2);
+    this.contactMat = new THREE.MeshBasicMaterial({ map: tx.shadow, color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
+    this.contact = new THREE.InstancedMesh(cg, this.contactMat, 400);
+    this.contact.count = 0; this.contact.frustumCulled = false; this.contact.renderOrder = 1;
+    this.contact.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.fxGroup.add(this.contact);
+    this._hlDispose.push(cg, this.contactMat);
     // glow sprite for bursts
     this.glowMat = new THREE.SpriteMaterial({ map: tx.glow, color: '#ffd27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
     this.glow = new THREE.Sprite(this.glowMat); this.glow.visible = false; this.glow.renderOrder = 30;
@@ -781,26 +806,32 @@ export class Board3D {
   _buildEdgeGlow() {
     if (this.edgeMesh) { this.fxGroup.remove(this.edgeMesh); this.edgeMesh.geometry.dispose(); this.edgeMesh = null; }
     if (!this.spec || this.spec.escape !== 'edge') return;
-    const h = this.n / 2;
-    const s = new THREE.Shape();
-    s.moveTo(-h, -h); s.lineTo(h, -h); s.lineTo(h, h); s.lineTo(-h, h); s.lineTo(-h, -h);
-    const hole = new THREE.Path(); const g = h - 1;
-    hole.moveTo(-g, -g); hole.lineTo(-g, g); hole.lineTo(g, g); hole.lineTo(g, -g); hole.lineTo(-g, -g);
-    s.holes.push(hole);
-    const geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2);
-    // uv.y: 0 at the rim, 1 at the inner edge of the escape band
-    const P = geo.attributes.position, uv = new Float32Array(P.count * 2);
-    for (let i = 0; i < P.count; i++) uv[i * 2 + 1] = h - Math.max(Math.abs(P.getX(i)), Math.abs(P.getZ(i)));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    // a square ring over the outermost row of squares, as four trapezoids
+    const h = this.n / 2, g = h - 1;
+    const pos = [], uv = [], idx = [];
+    const quad = (ax, az, bx, bz, cx, cz, dx, dz) => {
+      const o = pos.length / 3;
+      pos.push(ax, 0, az, bx, 0, bz, cx, 0, cz, dx, 0, dz);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+      idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+    };
+    quad(-h, -h, h, -h, g, -g, -g, -g);
+    quad(h, -h, h, h, g, g, g, -g);
+    quad(h, h, -h, h, -g, g, g, g);
+    quad(-h, h, -h, -h, -g, -g, -g, g);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
     if (!this.edgeMat) {
       this.edgeMat = new THREE.ShaderMaterial({
         vertexShader: SIMPLE_VERT, transparent: true, depthWrite: false,
         fragmentShader: `uniform vec3 color; uniform float time; varying vec2 vUv;
-          void main(){ float a = 0.10 + 0.07 * sin(time * 1.7); a *= (1.0 - vUv.y) * (1.0 - vUv.y);
+          void main(){ float a = 0.16 + 0.08 * sin(time * 1.7); float y = clamp(vUv.y, 0.0, 1.0); a *= (1.0 - y) * (1.0 - y);
             gl_FragColor = vec4(color * a, a * 0.4);
             #include <colorspace_fragment>
           }`,
-        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide,
         uniforms: { color: { value: new THREE.Color('#ffd27a') }, time: { value: 0 } },
       });
       this._hlDispose.push(this.edgeMat);
@@ -837,8 +868,8 @@ export class Board3D {
       this._hlDispose.push(this.arrowMat, this.arrowHeadMat);
     }
     const g = new THREE.Group();
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.05, 10, false), this.arrowMat);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.28, 16), this.arrowHeadMat);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.075, 12, false), this.arrowMat);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.34, 20), this.arrowHeadMat);
     const tan = curve.getTangent(1);
     cone.position.copy(curve.getPoint(1)).addScaledVector(tan, 0.1);
     cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tan);
@@ -932,8 +963,9 @@ export class Board3D {
 
   update(dt) {
     if (!(dt > 0)) dt = 0;
-    if (dt > 1) dt /= 1000; // milliseconds by mistake
     dt = Math.min(dt, 0.1);
+    const camDt = dt;
+    dt *= this.speed;
     this.time += dt;
     // timeline
     if (this.timeline.length) {
@@ -943,7 +975,7 @@ export class Board3D {
         for (const e of due) e.fn(false);
       }
     }
-    this._updateCamera(dt);
+    this._updateCamera(camDt);
     for (const p of this.pieces) this._animatePiece(p, dt);
     this.pieces = this.pieces.filter((p) => !p.dead);
     const king = this.pieces.find((p) => p.kind === KING && !p.dying);
@@ -1124,6 +1156,7 @@ export class Board3D {
   _writeInstances() {
     if (!this.kinds) return;
     const counts = { 1: 0, 2: 0, 3: 0 };
+    let nc = 0;
     for (const p of this.pieces) {
       const K = this.kinds[p.kind];
       if (!K) continue;
@@ -1131,7 +1164,18 @@ export class Board3D {
       if (idx >= K.cap) continue;
       counts[p.kind]++;
       this._pose(p, K, idx);
+      if (nc < 400 && !p.fall) {
+        // contact shadow follows the figure, fading as it hops or lifts
+        const k = clamp(1 - this._lastHop * 2.5, 0.25, 1) * (1 - p.fade);
+        const r = K.fig.radius * 2.35 * (1.1 - 0.1 * k);
+        _m.makeScale(r, 1, r * 0.92);
+        _m.setPosition(this._lastX, p.y + 0.003, this._lastZ);
+        if (k < 0.02) _m.makeScale(0.0001, 1, 0.0001);
+        this.contact.setMatrixAt(nc++, _m);
+      }
     }
+    this.contact.count = nc;
+    this.contact.instanceMatrix.needsUpdate = true;
     for (const kind of [ATT, DEF, KING]) {
       const K = this.kinds[kind];
       for (const part of PART_NAMES) {
@@ -1225,6 +1269,7 @@ export class Board3D {
       y -= p.sink;
     }
     // base matrix: T * topple * yaw * lean * sway * scale
+    this._lastHop = hop; this._lastX = x; this._lastZ = z;
     _base.makeTranslation(x, y + hop, z);
     if (topple) {
       const f = p.fall;

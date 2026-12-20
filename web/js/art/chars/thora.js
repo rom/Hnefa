@@ -221,11 +221,11 @@ function draw(ctx, s) {
   if (m === 'taunt') { orbitS = 2.6; lA = 0.85; lB = -0.3; orbitY = -55; }
   if (m === 'surprised') { orbitR = 44; orbitS = 0.4; lA = 1.1; lB = 0.1; }
   if (m === 'sad' || m === 'lose') { orbitS = 0.5; orbitY = lerp(orbitY, -18, P.droop); orbitR = 24; power -= 0.3 * P.droop; }
-  const pl = P.place; rA = lerp(rA, 1.25, pl); rB = lerp(rB, 0.3, pl); sA = lerp(sA, 1.0, pl); up = lerp(up, 140, pl); down = lerp(down, 170, pl);
+  const pl = P.place; rA = lerp(rA, 1.25, pl); rB = lerp(rB, 0.3, pl); sA = lerp(sA, 0.75, pl); up = lerp(up, 140, pl); down = lerp(down, 170, pl);
   spread += pl * 0.5;
   const wu = P.windup, st = P.strike;
   if (wu > 0 || st > 0) {
-    rA = lerp(lerp(rA, 2.5, wu), 1.35, st); rB = lerp(lerp(rB, 0.4, wu), 0.1, st); sA = lerp(lerp(sA, -0.2, wu), 1.2, st);
+    rA = lerp(lerp(rA, 2.5, wu), 1.35, st); rB = lerp(lerp(rB, 0.4, wu), 0.1, st); sA = lerp(lerp(sA, -0.2, wu), 0.7, st);
     lA = lerp(lerp(lA, 1.7, wu), 1.3, st); lB = lerp(lerp(lB, 0.2, wu), 0.0, st);
     orbitS = lerp(orbitS, 7, Math.max(wu, st)); orbitR = lerp(lerp(orbitR, 46, wu), 52, st); up = lerp(up, 150, Math.max(wu, st)); down = lerp(down, 180, Math.max(wu, st));
   }
@@ -378,6 +378,6 @@ export default {
   boss: false,
   height: 400,
   width: 300,
-  head: { x: 0, y: -310, r: 62 },
+  head: { x: 0, y: -312, r: 54 },
   draw,
 };

@@ -121,6 +121,21 @@ export function drawHero(ctx, s) {
   ctx.strokeStyle = rgba(HC.tunicD, 0.85); ctx.lineWidth = 2.5;
   for (const fx of [-40, -14, 16, 42]) { ctx.beginPath(); ctx.moveTo(fx * 0.8, -158); ctx.quadraticCurveTo(fx * 1.05, -128, fx * 1.25, -96); ctx.stroke(); }
   ctx.beginPath(); ctx.moveTo(-30, -236); ctx.quadraticCurveTo(-20, -205, -34, -178); ctx.stroke();
+  // form shading: shadow side (screen right), wool speckle
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(-50, -262 + breath); ctx.quadraticCurveTo(0, -270 + breath, 50, -262 + breath); ctx.quadraticCurveTo(66, -250, 64, -220);
+  ctx.lineTo(58, -166); ctx.quadraticCurveTo(72, -120, 78, -94); ctx.quadraticCurveTo(0, -82, -78, -94); ctx.quadraticCurveTo(-72, -120, -58, -166);
+  ctx.lineTo(-64, -220); ctx.quadraticCurveTo(-66, -250, -50, -262 + breath); ctx.closePath(); ctx.clip();
+  const sg2 = ctx.createLinearGradient(-70, 0, 80, 0);
+  sg2.addColorStop(0, 'rgba(255,240,210,0.18)'); sg2.addColorStop(0.55, 'rgba(0,0,0,0)'); sg2.addColorStop(1, 'rgba(60,35,10,0.35)');
+  ctx.fillStyle = sg2; ctx.fillRect(-80, -270, 160, 180);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-80, -156, 160, 10);
+  if ((s.q ?? 2) > 1) {
+    ctx.fillStyle = 'rgba(90,70,40,0.18)';
+    for (let i = 0; i < 70; i++) ctx.fillRect(-75 + hash(i, 21) * 150, -265 + hash(i, 22) * 170, 2.2, 1.2);
+  }
+  ctx.restore();
   // hem trim (tablet weave)
   const trim = (y0, x0, x1, curveAmt) => {
     ctx.save();
@@ -156,7 +171,8 @@ export function drawHero(ctx, s) {
     // forearm over the board
     ctx.fillStyle = HC.tunic;
     limb(ctx, 84, -190, 52, -168, 25, 21, 6); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
-    circle(ctx, 48, -168, 12); ctx.fillStyle = HC.skin; ctx.fill(); ctx.stroke();
+    cuff(ctx, 56, -169, 52, -168);
+    heroHand(ctx, 46, -168, Math.PI * 0.95, 1, 'grip');
   } else if (board && kneel > 0.5) {
     // the board lies on the ground beside the kneeling hero (drawn in parent space)
   }
@@ -165,7 +181,8 @@ export function drawHero(ctx, s) {
     ctx.fillStyle = HC.tunicD;
     limb(ctx, 58, shY, 74, -180, 30, 25, 4); ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = INK; ctx.stroke();
     limb(ctx, 74, -180, 78, -118, 25, 21, 0); ctx.fill(); ctx.stroke();
-    circle(ctx, 78, -112, 12); ctx.fillStyle = HC.skin; ctx.fill(); ctx.stroke();
+    cuff(ctx, 77, -124, 78, -118);
+    heroHand(ctx, 78, -110, Math.PI / 2, 1, 'rest');
   }
 
   // ---- free arm (screen left)
@@ -189,7 +206,8 @@ export function drawHero(ctx, s) {
       kingPiece(ctx, hx, hy - 26, 30, t);
       bloom(ctx, hx, hy - 36, 70 * raise, '#ffd97a', 0.35 * raise);
     }
-    circle(ctx, hx, hy, 12.5); ctx.fillStyle = HC.skin; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
+    cuff(ctx, lerp(ex, hx, 0.82), lerp(ey, hy, 0.82), hx, hy);
+    heroHand(ctx, hx, hy, Math.atan2(hy - ey, hx - ex), 1, raise > 0.3 ? 'grip' : 'rest');
   }
 
   // ---- cloak front edges + ring pin
@@ -263,7 +281,10 @@ function drawHeroHead(ctx, s, face, t, wind, kneel) {
   ctx.beginPath(); ctx.moveTo(lx + 2, 8 + ly); ctx.quadraticCurveTo(lx + 6, 18 + ly, lx - 1, 21 + ly);
   ctx.lineWidth = 2.5; ctx.strokeStyle = shade(HC.skinD, -0.2); ctx.stroke();
   // mouth
-  mouth(ctx, lx, 33 + ly, 22, face.mouth, s.talk || 0, { ink: INK });
+  const mood = s.mood || 'idle';
+  const mShape = (mood === 'happy' || mood === 'win') && !(s.talk > 0.05) ? 'smile' : face.mouth;
+  const mOpen = mood === 'win' ? 0.55 : mood === 'happy' ? 0.32 : (s.talk || 0);
+  mouth(ctx, lx, 33 + ly, mood === 'win' ? 26 : 22, mShape, Math.max(mOpen, s.talk || 0), { ink: INK });
   // fringe + tousled locks
   const lock = (x, y, len, ang, wdt) => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.sin(t * 2 + x) * 0.05 * wind);
@@ -276,8 +297,13 @@ function drawHeroHead(ctx, s, face, t, wind, kneel) {
   blob(ctx, [[-52, -22], [-50, -50], [-24, -72], [8, -78], [40, -66], [56, -36], [52, -18], [30, -36], [0, -40], [-28, -34]], 0.55);
   ctx.fill(); ctx.lineWidth = 3.5; ctx.stroke(); ctx.lineWidth = 2.5;
   lock(-40, -36, 30, 0.35, 10); lock(-20, -40, 30, 0.12, 11); lock(2, -42, 26, -0.08, 11); lock(24, -40, 28, -0.3, 10); lock(44, -32, 26, -0.45, 9);
-  // tufts on top (wind)
-  lock(-10 + hw, -72, -22, -0.4 + hw * 0.05, 8); lock(12 + hw, -74, -20, 0.3 + hw * 0.05, 7);
+  // soft curls on the crown (wind)
+  ctx.fillStyle = HC.hair;
+  for (const [cx0, cy0, rr] of [[-30, -66, 13], [-8, -76, 14], [16, -74, 13], [36, -60, 11]]) {
+    ellipse(ctx, cx0 + hw * 0.4, cy0, rr, rr * 0.75, -0.3); ctx.fill(); ctx.stroke();
+  }
+  blob(ctx, [[-50, -40], [-46, -60], [-20, -74], [10, -76], [40, -62], [52, -40], [30, -48], [0, -52], [-28, -48]], 0.5);
+  ctx.fillStyle = hg; ctx.fill();
   // highlight strands
   ctx.strokeStyle = rgba('#ffd2a0', 0.55); ctx.lineWidth = 2;
   for (const [a, b, c, d] of [[-30, -60, -12, -48], [-4, -68, 16, -56], [22, -62, 40, -46]]) { ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2, b - 6, c, d); ctx.stroke(); }
@@ -287,6 +313,40 @@ function drawHeroHead(ctx, s, face, t, wind, kneel) {
   for (let i = 0; i < 4; i++) { ellipse(ctx, i % 2 ? 2 : -2, 8 + i * 12, 6.5, 8, i % 2 ? 0.4 : -0.4); ctx.fill(); ctx.stroke(); }
   circle(ctx, 0, 58, 5.5); ctx.fillStyle = '#d7962e'; ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#ffe6a0'; circle(ctx, -1.5, 56.5, 1.6); ctx.fill();
+  ctx.restore();
+}
+
+/** A sleeve cuff band (woven trim) across the arm near (x0, y0) pointing to (x1, y1). */
+function cuff(ctx, x0, y0, x1, y1) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  ctx.save(); ctx.translate(x0, y0); ctx.rotate(a);
+  ctx.beginPath(); ctx.rect(-4, -12, 8, 24);
+  ctx.fillStyle = HC.trim; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = HC.trim2; for (let i = -1; i <= 1; i++) { ctx.fillRect(-1.5, i * 7 - 1.5, 3, 3); }
+  ctx.restore();
+}
+
+/** A hand (mitten with thumb and finger lines) at (x, y), pointing along ang. mode: 'rest' | 'grip' | 'open'. */
+export function heroHand(ctx, x, y, ang, sz = 1, mode = 'rest', skin = HC.skin) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang - Math.PI / 2); ctx.scale(sz, sz);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const grip = mode === 'grip';
+  // palm + fingers (pointing down = +y)
+  ctx.beginPath();
+  ctx.moveTo(-10, -6);
+  ctx.quadraticCurveTo(-13, 6, -11, grip ? 10 : 16);
+  ctx.quadraticCurveTo(-4, grip ? 15 : 22, 4, grip ? 14 : 20);
+  ctx.quadraticCurveTo(12, grip ? 10 : 14, 11, 2);
+  ctx.quadraticCurveTo(10, -7, 0, -9);
+  ctx.closePath();
+  ctx.fillStyle = volume(ctx, -2, 2, 16, skin, 0.25, 0.25); ctx.fill();
+  ctx.lineWidth = 2.8; ctx.strokeStyle = INK; ctx.stroke();
+  // finger separations
+  ctx.lineWidth = 1.4; ctx.strokeStyle = rgba(HC.skinD, 0.9);
+  for (const fx of [-5, 0, 5]) { ctx.beginPath(); ctx.moveTo(fx, grip ? 6 : 10); ctx.lineTo(fx + 0.5, grip ? 12 : 19); ctx.stroke(); }
+  // thumb
+  ctx.beginPath(); ctx.moveTo(9, -2); ctx.quadraticCurveTo(17, 2, 15, 10); ctx.quadraticCurveTo(12, 12, 9, 6);
+  ctx.fillStyle = skin; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke();
   ctx.restore();
 }
 
@@ -453,34 +513,49 @@ export function fire(ctx, x, y, size, t, o = {}) {
 
 // ================================================================= sea + ships
 
-/** A band of sea from y0 to the bottom; o: { top, bottom, t, storm, light (colour of sky light), seed } */
+/** A band of sea from y0 to the bottom; o: { top, bottom, t, storm, light (colour of sky light), alpha } */
 export function sea(ctx, w, h, y0, t, o = {}) {
-  const top = o.top || '#2b4a5c', bot = o.bottom || '#0c1a24';
-  ctx.fillStyle = vgrad(ctx, y0, h, [[0, top], [1, bot]]);
+  const top = o.top || '#2b4a5c', bot = o.bottom || '#0c1a24', light = o.light || '#cfe6ee';
+  const storm = o.storm ?? 0, k = Math.min(w, h) / 900, al = o.alpha ?? 1;
+  ctx.fillStyle = vgrad(ctx, y0, h, [[0, mix(top, light, 0.25)], [0.15, top], [1, bot]]);
   ctx.fillRect(0, y0, w, h - y0);
-  const storm = o.storm ?? 0;
-  const rows = 26;
+  const rows = 14;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   for (let r = 0; r < rows; r++) {
-    const u = r / rows, y = y0 + Math.pow(u, 1.7) * (h - y0);
-    const amp = (2 + u * 18) * (1 + storm * 2.2) * Math.min(w, h) / 900;
-    const len = (40 + u * 260) * Math.min(w, h) / 900;
-    ctx.beginPath();
-    for (let x = -len; x <= w + len; x += len / 6) {
-      const yy = y + Math.sin(x / len * TAU + t * (0.9 + storm) * (1 + r * 0.05) + r * 1.7) * amp;
-      if (x <= -len) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-    }
-    ctx.strokeStyle = rgba(o.light || '#cfe6ee', (0.05 + u * 0.12) * (o.alpha ?? 1));
-    ctx.lineWidth = Math.max(1, (1 + u * 3) * Math.min(w, h) / 900);
-    ctx.stroke();
-    if (storm > 0.3 && r % 3 === 0) {
-      // foam caps
-      ctx.fillStyle = rgba('#e8f2f4', 0.12 * storm * (0.4 + u));
-      for (let i = 0; i < 6; i++) {
-        const fx = ((hash(i + r * 7, 5) * w + t * w * 0.03 * (1 + u)) % (w + 100)) - 50;
-        ellipse(ctx, fx, y, len * 0.18, amp * 0.25); ctx.fill();
-      }
-    }
+    const u = (r + 1) / rows, y = y0 + Math.pow(u, 1.7) * (h - y0) * 1.02;
+    const amp = (1.2 + u * 12) * k * (1 + storm * 1.6);
+    const lam = (60 + u * 340) * k * (1 + storm * 0.25);
+    const ph = t * (0.7 + storm * 0.7) * (0.7 + u * 0.6) + r * 2.3;
+    const step = Math.max(3, lam / 18);
+    const wave = (x) => y + amp * (0.7 * Math.sin((x / lam) * TAU + ph) + 0.3 * Math.sin((x / (lam * 0.53)) * TAU - ph * 1.2 + r))
+      - amp * 0.5 * storm * Math.pow(0.5 + 0.5 * Math.sin((x / lam) * TAU + ph + 0.6), 6);
+    const pts = [];
+    for (let x = -step * 2; x <= w + step * 2; x += step) pts.push([x, wave(x)]);
+    const trace = () => { ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); } };
+    ctx.beginPath(); trace();
+    ctx.lineTo(w + step * 3, h + 2); ctx.lineTo(-step * 3, h + 2); ctx.closePath();
+    const c0 = mix(top, bot, Math.min(1, u * 0.85));
+    const g = ctx.createLinearGradient(0, y - amp, 0, y + amp * 3 + (h - y0) * 0.06);
+    g.addColorStop(0, mix(c0, light, 0.1 + storm * 0.05)); g.addColorStop(0.35, c0); g.addColorStop(1, shade(c0, -0.1));
+    ctx.fillStyle = g; ctx.fill();
+    // broken crest highlights: soft, dashed, only along part of each row
+    const dash = lam * (0.25 + 0.2 * hash(r, 9)), gap = lam * (0.35 + 0.4 * hash(r, 10));
+    ctx.setLineDash([dash, gap]); ctx.lineDashOffset = -t * lam * 0.08 * (r % 2 ? 1 : -1) + r * 37;
+    ctx.strokeStyle = rgba(storm > 0.5 ? '#eef6f8' : light, (0.05 + u * 0.12) * (0.6 + storm * 0.7) * al);
+    ctx.lineWidth = Math.max(1, (0.6 + u * 1.8 + storm * u * 2.4) * k);
+    ctx.beginPath(); trace(); ctx.stroke();
+    ctx.setLineDash([]);
   }
+  // scattered foam flecks / glints
+  const nF = Math.round(60 * (0.4 + storm));
+  for (let i = 0; i < nF; i++) {
+    const u = 0.15 + hash(i, 501) * 0.85, x = ((hash(i, 502) * w + t * (8 + 20 * storm) * k * (hash(i, 503) - 0.5)) % w + w) % w;
+    const yy = y0 + Math.pow(u, 1.7) * (h - y0), tw = 0.5 + 0.5 * Math.sin(t * (1.5 + hash(i, 504) * 2) + i);
+    ctx.fillStyle = rgba(light, (0.08 + 0.18 * storm) * tw * al);
+    ellipse(ctx, x, yy, (3 + u * 14) * k * (1 + storm), (0.6 + u * 1.6) * k); ctx.fill();
+  }
+  ctx.restore();
 }
 
 /**
@@ -620,23 +695,32 @@ export function longship(ctx, x, y, L, o = {}) {
 
 // ================================================================= ravens
 
-/** Raven silhouette centred at (x, y), scale sc, flap phase f (0..1 wing position), dir (1 right, -1 left). */
+/** Raven silhouette centred at (x, y), scale sc, flap phase f (0 = wings up .. 1 = down), dir (1 right, -1 left). */
 export function ravenShape(ctx, x, y, sc, f = 0.5, dir = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(sc * dir, sc);
-  const wy = lerp(-38, 26, f);
-  ctx.beginPath();
-  ctx.moveTo(-34, 2); // tail
-  ctx.lineTo(-18, -2);
-  ctx.quadraticCurveTo(-10, wy * 0.6 - 4, -30, wy); // back wing
-  ctx.quadraticCurveTo(-2, wy * 0.4, 6, -4);
-  ctx.quadraticCurveTo(18, -8, 26, -6); // head
-  ctx.lineTo(36, -3); // beak
-  ctx.lineTo(25, 1);
-  ctx.quadraticCurveTo(14, wy * 0.55 + 2, 34, wy * 1.05 + 4); // front wing
-  ctx.quadraticCurveTo(6, wy * 0.3 + 6, -4, 6);
-  ctx.quadraticCurveTo(-18, 8, -34, 8);
-  ctx.closePath();
-  ctx.fill();
+  const wy = lerp(-36, 30, f);
+  const wing = (dx, k) => {
+    const yy = wy * k;
+    ctx.beginPath();
+    ctx.moveTo(10 + dx, -3);
+    ctx.quadraticCurveTo(8 + dx, yy * 0.45 - 6, 2 + dx, yy);
+    ctx.lineTo(-3 + dx, yy * 0.93); ctx.lineTo(-2 + dx, yy * 0.8); ctx.lineTo(-8 + dx, yy * 0.84); ctx.lineTo(-7 + dx, yy * 0.7);
+    ctx.lineTo(-13 + dx, yy * 0.72); ctx.lineTo(-12 + dx, yy * 0.56);
+    ctx.quadraticCurveTo(-14 + dx, yy * 0.25, -8 + dx, 0);
+    ctx.closePath(); ctx.fill();
+  };
+  const base = ctx.fillStyle;
+  ctx.fillStyle = shade(typeof base === 'string' && base[0] === '#' ? base : '#0d0b12', 0.12);
+  wing(-6, 0.85); // far wing
+  ctx.fillStyle = base;
+  // body
+  ctx.beginPath(); ctx.ellipse(0, 0, 21, 7.5, -0.06, 0, TAU); ctx.fill();
+  // head + beak
+  ctx.beginPath(); ctx.arc(21, -3, 7, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(26, -6); ctx.quadraticCurveTo(36, -5, 40, -1); ctx.lineTo(27, 1); ctx.closePath(); ctx.fill();
+  // wedge tail
+  ctx.beginPath(); ctx.moveTo(-16, -3); ctx.lineTo(-36, -7); ctx.lineTo(-40, 0); ctx.lineTo(-36, 7); ctx.lineTo(-16, 4); ctx.closePath(); ctx.fill();
+  wing(0, 1); // near wing
   ctx.restore();
 }
 
@@ -661,83 +745,130 @@ export function ravens(ctx, w, h, t, o = {}) {
 
 // ================================================================= barrow (burial mound)
 
+/** Outline of the burial mound (path only). */
+/** Continue the current path smoothly through pts (lineTo the first point, then Catmull-Rom beziers). */
+export function splineTo(ctx, pts, tension = 0.5) {
+  ctx.lineTo(pts[0][0], pts[0][1]);
+  const t = tension / 3;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) * t, p1[1] + (p2[1] - p0[1]) * t, p2[0] - (p3[0] - p1[0]) * t, p2[1] - (p3[1] - p1[1]) * t, p2[0], p2[1]);
+  }
+}
+export function barrowPath(ctx, cx, gy, W) {
+  const H = W * 0.28, n = 40, pts = [];
+  for (let i = 0; i <= n; i++) {
+    const u = i / n, v = 2 * u - 1;
+    const prof = Math.pow(Math.max(0, 1 - v * v), 0.62) * (1 - 0.12 * Math.pow(Math.abs(v), 3));
+    const bumpy = 1 + 0.025 * Math.sin(u * 11 + 1.3) + 0.012 * Math.sin(u * 29);
+    pts.push([cx + v * W / 2, gy - prof * H * bumpy]);
+  }
+  ctx.moveTo(cx - W / 2 - W * 0.02, gy);
+  splineTo(ctx, pts);
+  ctx.lineTo(cx + W / 2 + W * 0.02, gy);
+  ctx.closePath();
+}
+function stoneShip(ctx, cx, gy, W, H, glow, gc, back) {
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + 0.12;
+    const sy = Math.sin(a);
+    if (back !== (sy < 0)) continue;
+    const sx = cx + Math.cos(a) * W * 0.6, syy = gy + sy * W * 0.07 + W * 0.01;
+    const depth = (sy + 1) / 2; // 0 back .. 1 front
+    const sc = lerp(0.6, 1.1, depth) * (Math.abs(Math.cos(a)) > 0.95 ? 1.5 : 1);
+    const sh = H * (0.22 + hash(i, 80) * 0.12) * sc, sw = W * 0.022 * sc;
+    ctx.beginPath();
+    ctx.moveTo(sx - sw, syy); ctx.lineTo(sx - sw * 0.9, syy - sh * 0.8); ctx.quadraticCurveTo(sx - sw * 0.3, syy - sh * 1.06, sx + sw * 0.6, syy - sh * 0.95); ctx.lineTo(sx + sw, syy); ctx.closePath();
+    ctx.fillStyle = vgrad(ctx, syy - sh, syy, [[0, mix('#8d97a8', '#3a404c', 1 - depth)], [0.3, mix('#4c5462', '#2a2e38', 1 - depth)], [1, '#16191f']]); ctx.fill();
+    ctx.strokeStyle = '#0a0c10'; ctx.lineWidth = Math.max(1, W * 0.0025); ctx.stroke();
+    // snow cap
+    ctx.beginPath(); ctx.moveTo(sx - sw * 0.9, syy - sh * 0.82); ctx.quadraticCurveTo(sx - sw * 0.3, syy - sh * 1.1, sx + sw * 0.65, syy - sh * 0.95); ctx.quadraticCurveTo(sx, syy - sh * 0.88, sx - sw * 0.9, syy - sh * 0.82);
+    ctx.fillStyle = '#d6e0ee'; ctx.fill();
+    if (glow > 0.2) glowRune(ctx, RUNE_KEYS[(i * 3) % RUNE_KEYS.length], sx - sw * 0.35, syy - sh * 0.62, sw * 1.1, gc, (glow - 0.2) * 1.2);
+  }
+}
 /**
  * Snowy burial mound with a stone-ship setting. cx = centre, gy = ground y, W = width.
- * o: { t, crack 0..1, glow 0..1, burst 0..1 (time since the top burst / 1 s), color }
+ * o: { t, crack 0..1, glow 0..1, burst (seconds since the top burst, < 0 none), color, day (lighter palette) }
  */
 export function barrow(ctx, cx, gy, W, o = {}) {
-  const t = o.t || 0, crack = clamp(o.crack ?? 0), glow = clamp(o.glow ?? 0), burst = o.burst ?? -1;
-  const H = W * 0.32, gc = o.color || '#7af0ff';
+  const crack = clamp(o.crack ?? 0), glow = clamp(o.glow ?? 0), burst = o.burst ?? -1;
+  const H = W * 0.28, gc = o.color || '#7af0ff', day = !!o.day;
   ctx.save();
   ctx.lineJoin = 'round';
-  // mound
-  const shape = () => {
-    ctx.beginPath();
-    ctx.moveTo(cx - W / 2, gy);
-    ctx.bezierCurveTo(cx - W * 0.36, gy - H * 0.9, cx - W * 0.16, gy - H, cx, gy - H);
-    ctx.bezierCurveTo(cx + W * 0.16, gy - H, cx + W * 0.36, gy - H * 0.9, cx + W / 2, gy);
-    ctx.closePath();
-  };
+  contactShadow(ctx, cx, gy, W * 0.62, W * 0.06, 0.45);
+  stoneShip(ctx, cx, gy, W, H, glow, gc, true);
+  const shape = () => { ctx.beginPath(); barrowPath(ctx, cx, gy, W); };
   shape();
-  ctx.fillStyle = vgrad(ctx, gy - H, gy, [[0, '#e6eef8'], [0.35, '#b9c8dc'], [0.7, '#4a5468'], [1, '#262c3a']]);
+  ctx.fillStyle = vgrad(ctx, gy - H, gy, day ? [[0, '#6a7a5a'], [1, '#2e3826']] : [[0, '#3a4048'], [0.6, '#262a30'], [1, '#14161a']]);
   ctx.fill();
   ctx.save(); shape(); ctx.clip();
-  // earth showing through on the flanks
-  ctx.fillStyle = 'rgba(40,36,44,0.55)';
-  for (let i = 0; i < 9; i++) {
-    const px = cx + (hash(i, 61) - 0.5) * W * 0.9, py = gy - H * (0.1 + hash(i, 62) * 0.5);
-    ellipse(ctx, px, py, W * 0.05 * (0.5 + hash(i, 63)), H * 0.04); ctx.fill();
+  // turf texture: grass tufts and stones
+  for (let i = 0; i < 160; i++) {
+    const px = cx + (hash(i, 61) - 0.5) * W, py = gy - hash(i, 62) * H;
+    ctx.strokeStyle = rgba(day ? '#8a9a5a' : '#4a5248', 0.6); ctx.lineWidth = Math.max(1, W * 0.002);
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + W * 0.004, py - W * 0.012); ctx.moveTo(px + W * 0.003, py); ctx.lineTo(px + W * 0.009, py - W * 0.009); ctx.stroke();
   }
-  // moonlight from the upper left
+  // snow cover on the upper part, softly wavy lower edge
+  const edge = [];
+  for (let i = 0; i <= 16; i++) {
+    const u = 1 - i / 16, x = cx + (u - 0.5) * W * 1.08;
+    edge.push([x, gy - H * (0.42 + 0.22 * Math.abs(u - 0.5) * 2) + Math.sin(i * 1.3 + 0.4) * H * 0.045 + (hash(i, 64) - 0.5) * H * 0.04]);
+  }
+  ctx.beginPath();
+  ctx.moveTo(cx - W * 0.6, gy - H * 1.2);
+  ctx.lineTo(cx + W * 0.6, gy - H * 1.2);
+  splineTo(ctx, edge);
+  ctx.closePath();
+  ctx.fillStyle = vgrad(ctx, gy - H, gy - H * 0.35, day ? [[0, '#f2f6fa'], [1, '#c8d4e0']] : [[0, '#a7b4c8'], [1, '#64718a']]);
+  ctx.fill();
+  // soft shadow under the snow lip
+  ctx.save(); ctx.translate(0, H * 0.035);
+  ctx.beginPath(); ctx.moveTo(edge[0][0], edge[0][1]); splineTo(ctx, edge);
+  ctx.strokeStyle = 'rgba(0,0,10,0.25)'; ctx.lineWidth = H * 0.05; ctx.stroke();
+  ctx.restore();
+  // drifts + footless sparkle
+  for (let i = 0; i < 26; i++) {
+    const px = cx + (hash(i, 66) - 0.5) * W * 0.9, py = gy - H * (0.35 + hash(i, 67) * 0.5);
+    ctx.fillStyle = rgba(day ? '#ffffff' : '#b4c0d4', 0.28); ellipse(ctx, px, py, W * (0.01 + hash(i, 68) * 0.03), H * 0.012); ctx.fill();
+  }
+  // moonlight / shading from the upper left
   const mg = ctx.createLinearGradient(cx - W / 2, gy - H, cx + W / 2, gy);
-  mg.addColorStop(0, 'rgba(200,220,255,0.25)'); mg.addColorStop(1, 'rgba(0,0,20,0.35)');
-  ctx.fillStyle = mg; ctx.fillRect(cx - W / 2, gy - H, W, H);
+  mg.addColorStop(0, day ? 'rgba(255,240,200,0.2)' : 'rgba(190,210,255,0.22)'); mg.addColorStop(0.6, 'rgba(0,0,0,0)'); mg.addColorStop(1, 'rgba(0,0,20,0.45)');
+  ctx.fillStyle = mg; ctx.fillRect(cx - W / 2, gy - H * 1.2, W, H * 1.2);
   // glowing cracks
   if (crack > 0) {
     ctx.lineCap = 'round';
     for (let c = 0; c < 6; c++) {
       const len = crack * (0.5 + hash(c, 70) * 0.5);
-      let x = cx + (hash(c, 71) - 0.5) * W * 0.2, y = gy - H * 0.98;
+      let x = cx + (hash(c, 71) - 0.5) * W * 0.16, y = gy - H * 0.97;
       ctx.beginPath(); ctx.moveTo(x, y);
       const steps = Math.ceil(10 * len);
       for (let i = 0; i < steps; i++) {
-        x += (hash(i + c * 20, 72) - 0.5) * W * 0.06 + (c - 2.5) * W * 0.012;
-        y += H * 0.08;
+        x += (hash(i + c * 20, 72) - 0.5) * W * 0.05 + (c - 2.5) * W * 0.012;
+        y += H * 0.085;
         ctx.lineTo(x, y);
       }
-      ctx.lineWidth = W * 0.012; ctx.strokeStyle = rgba(gc, 0.25 * glow + 0.1); ctx.stroke();
-      ctx.lineWidth = W * 0.004; ctx.strokeStyle = rgba('#e8ffff', 0.4 + glow * 0.6); ctx.stroke();
+      ctx.lineWidth = W * 0.014; ctx.strokeStyle = rgba(gc, 0.18 * glow + 0.06); ctx.stroke();
+      ctx.lineWidth = W * 0.0045; ctx.strokeStyle = rgba(mix('#0a1418', '#e8ffff', glow), 0.6 + glow * 0.4); ctx.stroke();
     }
   }
   ctx.restore();
-  ctx.lineWidth = Math.max(2, W * 0.004); ctx.strokeStyle = '#0c0e16'; shape(); ctx.stroke();
-  if (glow > 0) bloom(ctx, cx, gy - H * 0.9, W * 0.45, gc, glow * 0.5);
-  // standing stones (ship setting) in front
-  const stones = 9;
-  for (let i = 0; i < stones; i++) {
-    const u = i / (stones - 1), a = lerp(-1, 1, u);
-    const sx = cx + a * W * 0.62, sy = gy + H * 0.12 * (1 - a * a) + H * 0.05;
-    const sh = H * (0.28 + 0.25 * (1 - Math.abs(a)) + hash(i, 80) * 0.1) * (i === 0 || i === stones - 1 ? 1.4 : 1);
-    const sw = W * 0.035;
-    ctx.beginPath();
-    ctx.moveTo(sx - sw, sy); ctx.lineTo(sx - sw * 0.8, sy - sh * 0.9); ctx.quadraticCurveTo(sx, sy - sh * 1.08, sx + sw * 0.7, sy - sh * 0.92); ctx.lineTo(sx + sw, sy); ctx.closePath();
-    ctx.fillStyle = vgrad(ctx, sy - sh, sy, [[0, '#9aa4b4'], [0.25, '#5c6474'], [1, '#22262f']]); ctx.fill();
-    ctx.strokeStyle = '#0c0e16'; ctx.lineWidth = Math.max(1.5, W * 0.003); ctx.stroke();
-    // snow cap
-    ctx.beginPath(); ctx.moveTo(sx - sw * 0.85, sy - sh * 0.86); ctx.quadraticCurveTo(sx, sy - sh * 1.12, sx + sw * 0.75, sy - sh * 0.9); ctx.quadraticCurveTo(sx, sy - sh * 0.95, sx - sw * 0.85, sy - sh * 0.86);
-    ctx.fillStyle = '#eef4fc'; ctx.fill();
-    if (glow > 0.2) { ctx.globalAlpha = (glow - 0.2) * 0.8; glowRune(ctx, RUNE_KEYS[i * 3 % RUNE_KEYS.length], sx - sw * 0.35, sy - sh * 0.62, sw * 1.1, gc, 1); ctx.globalAlpha = 1; }
-  }
-  // burst: chunks of snow and earth flung up, frost mist
+  ctx.lineWidth = Math.max(1.5, W * 0.003); ctx.strokeStyle = '#08090c'; shape(); ctx.stroke();
+  if (glow > 0) bloom(ctx, cx, gy - H * 0.9, W * 0.45, gc, glow * 0.45);
+  stoneShip(ctx, cx, gy, W, H, glow, gc, false);
+  // burst: clods of earth and snow flung up
   if (burst >= 0 && burst < 3) {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 30; i++) {
       const a = -Math.PI / 2 + (hash(i, 90) - 0.5) * 2.2, v = W * (0.4 + hash(i, 91) * 0.7);
       const px = cx + Math.cos(a) * v * burst, py = gy - H + Math.sin(a) * v * burst + 0.5 * W * 1.6 * burst * burst;
       if (py > gy + 20) continue;
-      const r = W * (0.006 + hash(i, 92) * 0.012);
-      ctx.fillStyle = i % 3 ? '#e8eef8' : '#3a3440';
+      const r = W * (0.005 + hash(i, 92) * 0.012);
+      ctx.fillStyle = i % 3 ? '#d8e2f0' : '#2a2620';
       ctx.save(); ctx.translate(px, py); ctx.rotate(burst * 6 + i);
-      ctx.fillRect(-r, -r * 0.7, r * 2, r * 1.4); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(-r, -r * 0.4); ctx.lineTo(r * 0.3, -r * 0.8); ctx.lineTo(r, r * 0.2); ctx.lineTo(-r * 0.2, r * 0.7); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
   }
   ctx.restore();
@@ -807,69 +938,130 @@ export function gleipnir(ctx, ax, ay, bx, by, o = {}) {
 
 // ================================================================= rune stone
 
-/** Raised rune stone at (cx, gy) of height hgt with a carved serpent band and runes of text. o: { text, paint 0..1, glow 0..1, t } */
+/** Raised rune stone at (cx, gy) of height hgt: a serpent band carrying the runes of o.text, a tafl board carved inside.
+ * o: { text, paint 0..1, glow 0..1, t } */
 export function runeStone(ctx, cx, gy, hgt, o = {}) {
-  const w = hgt * 0.56;
+  const w = hgt * 0.62, t = o.t || 0;
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  contactShadow(ctx, cx, gy, w * 0.75, w * 0.12, 0.5);
+  contactShadow(ctx, cx, gy, w * 0.8, w * 0.12, 0.5);
+  const outline = [];
+  for (let i = 0; i <= 36; i++) {
+    const a = Math.PI * (i / 36);
+    const r = 1 + 0.025 * Math.sin(i * 0.55 + 0.7) + 0.012 * Math.sin(i * 1.3);
+    outline.push([cx - Math.cos(a) * w * 0.5 * r * (1 - 0.06 * Math.sin(a)), gy - hgt * 0.42 - Math.sin(a) * hgt * 0.58 * r]);
+  }
   const shape = () => {
-    ctx.beginPath();
-    ctx.moveTo(cx - w * 0.48, gy);
-    ctx.bezierCurveTo(cx - w * 0.56, gy - hgt * 0.5, cx - w * 0.5, gy - hgt * 0.92, cx - w * 0.05, gy - hgt);
-    ctx.bezierCurveTo(cx + w * 0.4, gy - hgt * 0.98, cx + w * 0.56, gy - hgt * 0.6, cx + w * 0.5, gy);
-    ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(cx - w * 0.47, gy);
+    splineTo(ctx, outline);
+    ctx.lineTo(cx + w * 0.5, gy); ctx.closePath();
   };
   shape();
-  ctx.fillStyle = vgrad(ctx, gy - hgt, gy, [[0, '#a7a49c'], [0.5, '#85827a'], [1, '#55534e']]); ctx.fill();
+  ctx.fillStyle = vgrad(ctx, gy - hgt, gy, [[0, '#a9a69e'], [0.5, '#8a877f'], [1, '#55534e']]); ctx.fill();
   ctx.save(); shape(); ctx.clip();
-  // speckled granite
-  for (let i = 0; i < 140; i++) {
-    ctx.fillStyle = i % 3 ? 'rgba(40,36,34,0.25)' : 'rgba(230,226,215,0.3)';
-    circle(ctx, cx + (hash(i, 40) - 0.5) * w * 1.1, gy - hash(i, 41) * hgt, hgt * 0.003 * (1 + hash(i, 42) * 2)); ctx.fill();
+  for (let i = 0; i < 220; i++) {
+    ctx.fillStyle = i % 3 ? 'rgba(40,36,34,0.22)' : 'rgba(235,230,220,0.28)';
+    circle(ctx, cx + (hash(i, 40) - 0.5) * w * 1.1, gy - hash(i, 41) * hgt, hgt * 0.0025 * (1 + hash(i, 42) * 2)); ctx.fill();
   }
-  // lichen
-  for (let i = 0; i < 9; i++) {
-    ctx.fillStyle = rgba(i % 2 ? '#b8b060' : '#d8a040', 0.35);
-    circle(ctx, cx + (hash(i, 43) - 0.5) * w, gy - hgt * (0.1 + hash(i, 44) * 0.8), hgt * 0.02 * (0.5 + hash(i, 45))); ctx.fill();
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = rgba(i % 2 ? '#b8b060' : '#d8a040', 0.3);
+    circle(ctx, cx + (hash(i, 43) - 0.5) * w, gy - hgt * (0.05 + hash(i, 44) * 0.9), hgt * 0.018 * (0.5 + hash(i, 45))); ctx.fill();
   }
   const shadeG = ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0);
-  shadeG.addColorStop(0, 'rgba(255,240,220,0.18)'); shadeG.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = shadeG; ctx.fillRect(cx - w, gy - hgt, w * 2, hgt);
+  shadeG.addColorStop(0, 'rgba(255,240,220,0.2)'); shadeG.addColorStop(0.6, 'rgba(0,0,0,0)'); shadeG.addColorStop(1, 'rgba(0,0,0,0.38)');
+  ctx.fillStyle = shadeG; ctx.fillRect(cx - w, gy - hgt * 1.1, w * 2, hgt * 1.1);
   ctx.restore();
-  ctx.lineWidth = Math.max(2, hgt * 0.008); ctx.strokeStyle = '#26241f'; shape(); ctx.stroke();
-  // serpent band: a loop following the stone outline, painted red
+  ctx.lineWidth = Math.max(2, hgt * 0.007); ctx.strokeStyle = '#26241f'; shape(); ctx.stroke();
+  // serpent band following the outline, inset
   const paint = clamp(o.paint ?? 1);
   const band = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = Math.PI * (1 - i / 40);
-    band.push([cx + Math.cos(a) * w * 0.36, gy - hgt * 0.14 - Math.sin(a) * hgt * 0.7]);
+  for (let i = 0; i <= 60; i++) {
+    const a = Math.PI * (i / 60);
+    band.push([cx - Math.cos(a) * w * 0.36, gy - hgt * 0.14 - Math.sin(a) * hgt * 0.7]);
   }
-  ctx.lineWidth = hgt * 0.07; ctx.strokeStyle = '#4a4640'; curve(ctx, band, 0.5); ctx.stroke();
-  ctx.lineWidth = hgt * 0.05; ctx.strokeStyle = mix('#6a665e', '#b0302a', paint); curve(ctx, band, 0.5); ctx.stroke();
-  // serpent head at the bottom right, tail at the left
-  const [hx, hy] = band[band.length - 1];
-  ellipse(ctx, hx + hgt * 0.02, hy + hgt * 0.04, hgt * 0.05, hgt * 0.035, 0.6); ctx.fillStyle = mix('#6a665e', '#b0302a', paint); ctx.fill();
-  ctx.strokeStyle = '#26241f'; ctx.lineWidth = hgt * 0.006; ctx.stroke();
-  circle(ctx, hx + hgt * 0.035, hy + hgt * 0.03, hgt * 0.008); ctx.fillStyle = '#111'; ctx.fill();
-  // runes inside the band
-  const keys = toRunes(o.text || 'hnefa');
-  ctx.strokeStyle = mix('#3a3630', '#1a1210', paint); ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = Math.max(1.5, hgt * 0.012);
-  const rh = Math.min(hgt * 0.08, (w * 0.95) / Math.max(4, keys.length) / 0.82);
-  // two lines if long
-  const per = Math.ceil(keys.length / (keys.length > 8 ? 2 : 1));
-  for (let line = 0; line * per < keys.length; line++) {
-    runeRow(ctx, keys.slice(line * per, (line + 1) * per), cx, gy - hgt * (0.52 - line * 0.14), rh);
+  const bw = hgt * 0.06;
+  const red = mix('#6f6b63', '#9c3a2c', paint), redD = mix('#4a4640', '#5a1a12', paint);
+  ctx.lineWidth = bw + hgt * 0.012; ctx.strokeStyle = '#3e3a34'; curve(ctx, band, 0.5); ctx.stroke();
+  ctx.lineWidth = bw; ctx.strokeStyle = red; curve(ctx, band, 0.5); ctx.stroke();
+  ctx.lineWidth = hgt * 0.004; ctx.strokeStyle = redD;
+  // band borders (carved lines)
+  for (const off of [-0.42, 0.42]) {
+    const pts = band.map(([x, y], i) => {
+      const [x2, y2] = band[Math.min(band.length - 1, i + 1)], [x0, y0] = band[Math.max(0, i - 1)];
+      const dx = x2 - x0, dy = y2 - y0, L = Math.hypot(dx, dy) || 1;
+      return [x - dy / L * bw * off, y + dx / L * bw * off];
+    });
+    curve(ctx, pts, 0.5); ctx.stroke();
   }
-  if (o.glow) {
-    ctx.save(); ctx.globalAlpha = o.glow;
-    for (let line = 0; line * per < keys.length; line++) {
-      const ks = keys.slice(line * per, (line + 1) * per), adv = rh * 0.82;
-      let x = cx - (ks.length * adv - (adv - rh * 0.6)) / 2;
-      for (const k of ks) { if (k) glowRune(ctx, k, x, gy - hgt * (0.52 - line * 0.14) - rh / 2, rh, '#ffcf6a', o.glow); x += adv; }
-    }
+  // scale chevrons along the band
+  ctx.strokeStyle = rgba(redD, 0.55); ctx.lineWidth = Math.max(1, hgt * 0.003);
+  for (let i = 3; i < band.length - 3; i += 2) {
+    if (i > 18 && i < 42) continue; // keep the rune field clean
+    const [x0, y0] = band[i - 1], [x1, y1] = band[i + 1], [x, y] = band[i];
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    ctx.beginPath(); ctx.moveTo(x + nx * bw * 0.3 - dx / L * bw * 0.12, y + ny * bw * 0.3 - dy / L * bw * 0.12); ctx.lineTo(x + dx / L * bw * 0.12, y + dy / L * bw * 0.12); ctx.lineTo(x - nx * bw * 0.3 - dx / L * bw * 0.12, y - ny * bw * 0.3 - dy / L * bw * 0.12); ctx.stroke();
+  }
+  // serpent head (bottom right, facing inward) and tapering tail (bottom left)
+  {
+    const [hx, hy] = band[band.length - 1];
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(Math.PI * 0.62);
+    ctx.beginPath();
+    ctx.moveTo(-bw * 0.5, 0); ctx.quadraticCurveTo(-bw * 0.8, bw * 0.9, -bw * 0.1, bw * 1.6);
+    ctx.quadraticCurveTo(bw * 0.1, bw * 1.9, bw * 0.25, bw * 1.6); ctx.quadraticCurveTo(bw * 0.8, bw * 0.9, bw * 0.5, 0); ctx.closePath();
+    ctx.fillStyle = red; ctx.fill(); ctx.lineWidth = hgt * 0.004; ctx.strokeStyle = '#26241f'; ctx.stroke();
+    circle(ctx, -bw * 0.22, bw * 0.75, bw * 0.12); ctx.fillStyle = '#1a1210'; ctx.fill();
+    ctx.strokeStyle = redD; ctx.beginPath(); ctx.moveTo(-bw * 0.4, bw * 0.4); ctx.quadraticCurveTo(0, bw * 0.55, bw * 0.4, bw * 0.4); ctx.stroke();
     ctx.restore();
+  }
+  // runes along the band (name), centred on the arch
+  const keys = toRunes(o.text || 'hnefa').filter((k, i, arr) => k || (i > 0 && arr[i - 1]));
+  const rh = bw * 0.72, n = keys.length;
+  const span = Math.min(0.92, n * 0.06);
+  ctx.strokeStyle = mix('#3a3630', '#1a100c', paint); ctx.fillStyle = ctx.strokeStyle;
+  ctx.lineWidth = Math.max(1.2, rh * 0.13);
+  for (let i = 0; i < n; i++) {
+    const u = 0.5 + (i - (n - 1) / 2) / Math.max(1, n - 1) * span;
+    const a = Math.PI * u;
+    const x = cx - Math.cos(a) * w * 0.36, y = gy - hgt * 0.1 - Math.sin(a) * hgt * 0.74;
+    const ang = Math.atan2(-Math.cos(a) * hgt * 0.74, Math.sin(a) * w * 0.36);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    if (keys[i]) {
+      rune(ctx, keys[i], -rh * 0.3, -rh / 2, rh);
+      if (o.glow) glowRune(ctx, keys[i], -rh * 0.3, -rh / 2, rh, '#ffcf6a', o.glow);
+    } else { circle(ctx, 0, -rh * 0.15, rh * 0.06); ctx.fill(); circle(ctx, 0, rh * 0.15, rh * 0.06); ctx.fill(); }
+    ctx.restore();
+  }
+  // a carved tafl board inside the arch, with the king in the corner
+  const bs = w * 0.34, bx = cx - bs / 2, by = gy - hgt * 0.5 - bs / 2;
+  ctx.lineWidth = Math.max(1, hgt * 0.005); ctx.strokeStyle = 'rgba(40,36,30,0.75)';
+  ctx.strokeRect(bx, by, bs, bs);
+  for (let i = 1; i < 7; i++) {
+    ctx.beginPath(); ctx.moveTo(bx + i * bs / 7, by); ctx.lineTo(bx + i * bs / 7, by + bs); ctx.moveTo(bx, by + i * bs / 7); ctx.lineTo(bx + bs, by + i * bs / 7); ctx.stroke();
+  }
+  ctx.fillStyle = mix('#5a564e', '#d9a441', paint);
+  circle(ctx, bx + bs / 14, by + bs / 14, bs / 22); ctx.fill();
+  if (o.glow) bloom(ctx, bx + bs / 14, by + bs / 14, bs * 0.25, '#ffcf6a', 0.5 * o.glow);
+  ctx.fillStyle = 'rgba(40,36,30,0.7)';
+  for (const [i, j] of [[3, 3], [2, 3], [4, 3], [3, 2], [3, 4], [0, 3], [6, 3], [3, 0], [3, 6]]) { circle(ctx, bx + (i + 0.5) * bs / 7, by + (j + 0.5) * bs / 7, bs / 26); ctx.fill(); }
+  ctx.restore();
+}
+
+/** Gleipnir wound as a loop (ellipse) around (cx, cy); reveal 0..1 draws it progressively. */
+export function gleipnirLoop(ctx, cx, cy, rx, ry, o = {}) {
+  const t = o.t || 0, wd = o.width ?? 8, col = o.color || '#c8f0ff', rev = clamp(o.reveal ?? 1);
+  if (rev <= 0) return;
+  const a0 = o.a0 ?? -0.3, a1 = a0 + TAU * rev;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const [lw, a, c, comp] of [[wd * 3.2, 0.18, col, 'lighter'], [wd * 1.1, 0.95, mix(col, '#7a9ab8', 0.35), 'source-over'], [wd * 0.5, 0.9, '#ffffff', 'lighter']]) {
+    ctx.globalCompositeOperation = comp; ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, o.rot || 0, a0, a1); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 10; i++) {
+    const a = a0 + (i / 10) * (a1 - a0);
+    ctx.globalAlpha = 0.4 * (0.5 + 0.5 * Math.sin(t * 3 + i));
+    ctx.fillStyle = '#ffffff'; circle(ctx, cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, wd * 0.45); ctx.fill();
   }
   ctx.restore();
 }
@@ -879,7 +1071,37 @@ export function runeStone(ctx, cx, gy, hgt, o = {}) {
 /** Wolf head silhouette path facing the viewer, centred at (x, y), size s (width). */
 export function wolfHeadPath(ctx, x, y, s) {
   const p = (a, b) => [x + a * s, y + b * s];
-  blob(ctx, [p(0, -0.42), p(0.18, -0.38), p(0.32, -0.7), p(0.4, -0.28), p(0.5, -0.05), p(0.36, 0.18), p(0.16, 0.42), p(0, 0.5), p(-0.16, 0.42), p(-0.36, 0.18), p(-0.5, -0.05), p(-0.4, -0.28), p(-0.32, -0.7), p(-0.18, -0.38)], 0.35);
+  blob(ctx, [
+    p(0, -0.3), p(0.12, -0.34), p(0.28, -0.6), p(0.34, -0.58), p(0.4, -0.26), p(0.54, -0.08), p(0.6, 0.12), p(0.42, 0.2),
+    p(0.22, 0.28), p(0.13, 0.5), p(0.07, 0.62), p(0, 0.64), p(-0.07, 0.62), p(-0.13, 0.5), p(-0.22, 0.28), p(-0.42, 0.2),
+    p(-0.6, 0.12), p(-0.54, -0.08), p(-0.4, -0.26), p(-0.34, -0.58), p(-0.28, -0.6), p(-0.12, -0.34),
+  ], 0.3);
+}
+/** Smoky wolf head (vision): soft dark mass with a faint fiery rim and muzzle. a = alpha. */
+export function smokeWolf(ctx, x, y, s, a, t = 0) {
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  wolfHeadPath(ctx, x, y, s);
+  const g = ctx.createRadialGradient(x, y, s * 0.05, x, y, s * 0.62);
+  g.addColorStop(0, 'rgba(8,4,4,0.92)'); g.addColorStop(0.7, 'rgba(14,7,6,0.75)'); g.addColorStop(1, 'rgba(30,12,8,0.15)');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); ctx.clip();
+  // fur flicks
+  ctx.strokeStyle = 'rgba(255,110,40,0.18)'; ctx.lineWidth = Math.max(1, s * 0.006);
+  for (let i = 0; i < 40; i++) {
+    const ang = hash(i, 7) * TAU, r0 = s * (0.25 + hash(i, 8) * 0.3);
+    const fx = x + Math.cos(ang) * r0, fy = y + Math.sin(ang) * r0 * 0.9;
+    ctx.beginPath(); ctx.moveTo(fx, fy); ctx.lineTo(fx + Math.cos(ang) * s * 0.06, fy + Math.sin(ang) * s * 0.06 + Math.sin(t + i) * s * 0.01); ctx.stroke();
+  }
+  // muzzle bridge + nose
+  ctx.fillStyle = 'rgba(40,16,10,0.6)';
+  blob(ctx, [[x - s * 0.07, y + s * 0.02], [x + s * 0.07, y + s * 0.02], [x + s * 0.1, y + s * 0.5], [x, y + s * 0.6], [x - s * 0.1, y + s * 0.5]], 0.5); ctx.fill();
+  ellipse(ctx, x, y + s * 0.56, s * 0.055, s * 0.035); ctx.fillStyle = 'rgba(0,0,0,0.9)'; ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = Math.max(1, s * 0.005); ctx.strokeStyle = 'rgba(255,120,50,0.14)';
+  wolfHeadPath(ctx, x, y, s); ctx.stroke();
+  ctx.restore();
 }
 /** Burning eyes pair. */
 export function burningEyes(ctx, x, y, s, a = 1, t = 0, col = '#ff7a1a') {

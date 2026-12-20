@@ -27,6 +27,12 @@ class App {
     this.time = 0;
     this.stage = new Stage();
     this.board2d = new Board2D();
+    this.board2d.onEvent = (name, e) => {
+      const pan = e && this.w ? ((e.x / this.w) - 0.5) * 1.2 : 0;
+      if (name === 'step') this.sfx('step', { pan, volume: 0.35 });
+      else if (name === 'deploy') this.sfx('click', { pan, volume: 0.25 });
+      else if (name === 'strike') this.sfx('axe', { pan, volume: 0.5 });
+    };
     this.board3d = null;
     this.view = '2d';
     this.chars = { left: null, right: null };
@@ -120,6 +126,7 @@ class App {
     root.dataset.ui = s.uiTheme || 'saga';
     root.style.setProperty('--accent', this.theme.ui.accent);
     root.classList.toggle('reduced', !!s.reducedMotion);
+    this.board2d.reducedMotion = !!s.reducedMotion;
     const scale = s.uiScale === 'auto' ? this.autoScale() : +s.uiScale || 1;
     root.style.setProperty('--ui-scale', String(scale));
     this.board2d.setTheme(this.theme);
@@ -160,16 +167,17 @@ class App {
   layout() {
     const { w, h } = this;
     const sc = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
-    const hudTop = (this.portrait ? 64 : 62) * sc;
+    const hudEl = document.querySelector('#hud .hud-top');
+    const hudTop = Math.max((this.portrait ? 64 : 62) * sc, hudEl && hudEl.offsetHeight ? hudEl.getBoundingClientRect().bottom - 8 : 0);
     const hudBottom = (this.portrait ? 54 : 46) * sc;
     let size, x, y;
     if (this.portrait) {
       size = Math.min(w * 0.97, (h - hudTop - hudBottom) * 0.7);
       x = (w - size) / 2; y = h - hudBottom - size - 6;
-      const room = y - hudTop;
+      const room = y + size * 0.06 - hudTop - 6;
       this.charSlots = {
-        left: { x: w * 0.2, y: y + size * 0.06, h: Math.max(80, room * 1.05) },
-        right: { x: w * 0.8, y: y + size * 0.06, h: Math.max(80, room * 1.05) },
+        left: { x: w * 0.25, y: y + size * 0.06, h: Math.max(80, room) },
+        right: { x: w * 0.75, y: y + size * 0.06, h: Math.max(80, room) },
       };
     } else {
       size = Math.min(h - hudTop - hudBottom - 12, w * 0.58);
@@ -277,8 +285,8 @@ class App {
     const slots = this.charSlots;
     const showChars = this.mode !== 'menu' || this.showTitleChars;
     if (showChars) {
-      if (this.chars.left) this.chars.left.draw(bgx, slots.left.x, slots.left.y, slots.left.h * (this.chars.left.boss ? 1.15 : 1), false);
-      if (this.chars.right) this.chars.right.draw(bgx, slots.right.x, slots.right.y, slots.right.h * (this.chars.right.boss ? 1.15 : 1), true);
+      if (this.chars.left) this.chars.left.draw(bgx, slots.left.x, slots.left.y, slots.left.h * (this.chars.left.boss ? 1.02 : 1), false);
+      if (this.chars.right) this.chars.right.draw(bgx, slots.right.x, slots.right.y, slots.right.h * (this.chars.right.boss ? 1.02 : 1), true);
     }
     fgx.setTransform(dpr, 0, 0, dpr, 0, 0);
     fgx.clearRect(0, 0, w, h);
@@ -422,11 +430,11 @@ class App {
     if (m.L && m.L.boss) this.chars.right?.setHP(1);
     this.eachBoard((b) => { b.setVariant(game.spec); b.setTheme(this.theme); b.sync(game.state()); b.setSelection(-1, []); b.setHint(-1, -1); b.setCursor(-1); });
     if (this.view === '3d' && this.board3d) this.gl.hidden = false;
-    this.layout();
     if (m.kind === 'campaign') audio.playLevel(m.level, SCENES[m.scene]?.musicStyle || m.scene, m.L.boss);
     else if (m.kind === 'demo') audio.playTrack('demo');
     else audio.playStyle(SCENES[m.scene]?.musicStyle || m.scene, m.variant.length * 31 + (m.seed & 255));
     UI.hud(this);
+    this.layout();
     UI.matchIntro(this);
     setTimeout(() => { this.say('right', 'greet'); }, 900);
     this.sfx('horn');
@@ -496,8 +504,7 @@ class App {
     m.captures[mover] += res.captures.filter((_, k) => res.capturedPieces[k] !== KING).length;
     this.sfx(res.piece === KING ? 'move-k' : res.piece === 1 ? 'move-a' : 'move-d', { pan: this.panOf(to) });
     const finish = () => {
-      if (this.board3d && this.board !== this.board3d) this.board3d.sync(g.state());
-      if (this.board !== this.board2d) this.board2d.sync(g.state());
+      this.eachBoard((v) => v.sync(g.state()));
       this.afterMove(res, human);
     };
     const b = this.board;

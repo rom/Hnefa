@@ -139,7 +139,7 @@ if (auto) timer = setTimeout(playOne, 1200 / speed);
 // deterministic stepping for screenshots: window.step(seconds) advances in 1/30 s steps
 window.step = (sec) => { for (let t = 0; t < sec; t += 1 / 30) view.update(1 / 30); view.render(); return view.stats(); };
 window.paused = P.has('paused');
-if (P.get('zoom')) view.wheel(Math.log(+P.get('zoom')) / 0.0012);
+if (P.get('zoom')) { view.user.zoom = +P.get('zoom'); view.cam.zoom = view.user.zoom; }
 if (P.get('focus')) { const [x, y, z] = P.get('focus').split(',').map(Number); view.devTarget = new view.camera.position.constructor(x, y, z); }
 if (P.get('yaw')) view.user.yaw = +P.get('yaw');
 if (P.get('pitch')) view.user.pitch = +P.get('pitch');

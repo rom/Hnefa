@@ -162,7 +162,10 @@ class Frame {
   tr(o) { return o == null ? '' : typeof o === 'string' ? o : (o[this.lang] ?? o.en ?? ''); }
   /** Camera: zoom z, focus (fx, fy) as fractions of the frame, optional rotation, shake (px at par 1). */
   cam(z = 1, fx = 0.5, fy = 0.5, o = {}) {
-    this._cam = { z: Math.max(1, z), x: fx, y: fy, rot: o.rot || 0, shake: this.rm ? 0 : (o.shake || 0) };
+    z = Math.max(1, z);
+    // keep the main plane covering the frame: clamp the focus for this zoom (same for every layer)
+    const m = 0.5 * (1 - 1 / z);
+    this._cam = { z, x: clamp(fx, 0.5 - m, 0.5 + m), y: clamp(fy, 0.5 - m, 0.5 + m), rot: o.rot || 0, shake: this.rm ? 0 : (o.shake || 0) };
   }
   _apply(ctx, par, cover = true) {
     const c = this._cam, w = this.w, h = this.h;
@@ -170,10 +173,6 @@ class Frame {
     const sx = sh ? noise1(this.t * 23, 1) * sh : 0, sy = sh ? noise1(this.t * 21, 2) * sh : 0;
     let z = 1 + (c.z - 1) * par + (sh ? (2.2 * sh) / Math.min(w, h) : 0);
     let ox = (c.x - 0.5) * w * par, oy = (c.y - 0.5) * h * par;
-    if (cover) {
-      const mx = (w / 2) * (1 - 1 / z), my = (h / 2) * (1 - 1 / z);
-      ox = clamp(ox, -mx + Math.abs(sx) / z, mx - Math.abs(sx) / z); oy = clamp(oy, -my + Math.abs(sy) / z, my - Math.abs(sy) / z);
-    }
     ctx.translate(w / 2 + sx, h / 2 + sy);
     ctx.scale(z, z);
     if (c.rot) ctx.rotate(c.rot * par);

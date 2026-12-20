@@ -44,6 +44,9 @@ function key(w, h, o) { return `longship|${w}x${h}|${o.mood}|${o.seed}|${o.quali
 
 function drawFar(ctx, w, h, P, R, L, o) {
   const { hy, D, U } = L;
+  // margins above and below (the layer heaves in drawAnim)
+  ctx.fillStyle = P.sky[0][1]; ctx.fillRect(0, -h * 0.1, w, h * 0.1 + 1);
+  ctx.fillStyle = P.sea[2]; ctx.fillRect(0, h - 1, w, h * 0.1);
   const sun = sky(ctx, w, h, P, hy, R, { sunX: P.mood === 'dusk' ? (L.port ? 0.5 : 0.7) : 0.3, sunY: P.mood === 'night' ? 0.22 : 0.25 });
   cloudscape(ctx, w, hy, P, R, sun, U);
   if (sun && P.mood === 'dusk') rays(ctx, sun.x, sun.y, hy * 1.2, P.sun.glow, P.mood === 'dusk' ? 0.12 : 0.06, R, 9, 1.4, Math.PI / 2);
@@ -465,8 +468,9 @@ function sailShape(L, w, t, P) {
   };
 }
 
-function drawSail(ctx, w, h, t, P, L) {
+function drawSail(ctx, w, h, t, P, L, ropes = true, cloth = true, map = null) {
   const S = sailShape(L, w, t, P), D = L.D;
+  if (!cloth) { if (ropes) sailRopes(ctx, S, P, L, map); return S; }
   const lit = P.mood === 'night' ? 0.2 : 0.55;
   const cols = [tone('#a8261c', P, 0, lit), tone('#e8d8b4', P, 0, lit)];
   const n = 12, steps = 8;
@@ -529,16 +533,23 @@ function drawSail(ctx, w, h, t, P, L) {
   for (let k = 0; k <= steps; k++) { const p = S.pt(0, k / steps); k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
   for (let k = 0; k <= 10; k++) { const p = S.pt(k / 10, 1); ctx.lineTo(p[0], p[1]); }
   ctx.stroke();
+  if (ropes) sailRopes(ctx, S, P, L, map);
+  ctx.restore();
+  return S;
+}
+
+function sailRopes(ctx, S, P, L, map) {
+  const D = L.D, M = map || ((p) => p);
+  ctx.save();
   // sheets from the clews down to the rail, and the brace
-  const clew = S.pt(0, 1), foot2 = S.pt(0.5, 1);
+  const clew = M(S.pt(0, 1)), foot2 = M(S.pt(0.5, 1));
   ctx.strokeStyle = tone('#2e2218', P); ctx.lineWidth = Math.max(1, D * 0.003);
   const rx = clew[0] - D * 0.08;
   ctx.beginPath(); ctx.moveTo(clew[0], clew[1]); ctx.quadraticCurveTo(clew[0] - D * 0.02, (clew[1] + L.railY(rx)) / 2, rx, L.railY(rx)); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(foot2[0], foot2[1]); ctx.lineTo(foot2[0] - D * 0.02, L.railY(foot2[0] - D * 0.02)); ctx.stroke();
-  const yl = S.pt(0, 0);
+  const yl = M(S.pt(0, 0));
   ctx.beginPath(); ctx.moveTo(yl[0], yl[1]); ctx.quadraticCurveTo(yl[0] - D * 0.1, L.yardY + D * 0.2, L.x0 + D * 0.35, L.railY(L.x0 + D * 0.35)); ctx.stroke();
   ctx.restore();
-  return S;
 }
 
 function drawMast(ctx, w, h, t, P, L, S) {
@@ -689,31 +700,37 @@ export default {
   id: 'longship',
   name: { en: 'The Longship', sv: 'Långskeppet' },
   palette: { bg: '#1c2a36', accent: '#d8a440', ink: '#f6efe0' },
-  musicStyle: 'sea',
+  musicStyle: 'longship',
 
   drawBack(ctx, w, h, o = {}) {
     const P = pal(o.mood), L = layout(w, h);
     const seed = (o.seed || 1) * 7919 + 11;
-    const [farC, farX] = offscreen(ctx, w, h);
+    const M = Math.ceil(h * 0.05);
+    const [farC, farX] = offscreen(ctx, w, h + 2 * M);
+    if (farX) { farX.translate(0, M); farX.fillStyle = '#000'; }
     const [shipC, shipX] = offscreen(ctx, w, h);
     const far = farX || ctx;
     drawFar(far, w, h, P, rng(seed), L, o);
-    if (o.quality !== 0) paintify(far, w, h, rng(seed + 9), { alpha: 0.55 });
-    if (farC) ctx.drawImage(farC, 0, 0, w, h);
+    if (o.quality !== 0) { far.save(); far.translate(0, -M); paintify(far, w, h + 2 * M, rng(seed + 9), { alpha: 0.55 }); far.restore(); }
+    if (farC) { ctx.drawImage(farC, 0, -M, w, h + 2 * M); }
     const ship = shipX || ctx;
     drawShip(ship, w, h, P, rng(seed + 1), L, o);
     if (o.quality !== 0) paintify(ship, w, h, rng(seed + 10), { alpha: 0.5, y: L.headY - L.D * 0.3, h: h });
     if (shipC) {
       // mood grade applied to the ship layer too, so both layers match
-      grade(shipX, w, h, { ...P, vig: 0 });
+      grade(shipX, w, h, { ...P, vig: 0, atop: true });
       ctx.drawImage(shipC, 0, 0, w, h);
     }
-    if (farC && P.grade) grade(farX, w, h, { ...P, vig: 0 });
-    // static sail and mast for the cached image
-    const S = drawSail(ctx, w, h, 0, P, L);
+    if (farC && P.grade) { farX.save(); farX.translate(0, -M); grade(farX, w, h + 2 * M, { ...P, vig: 0 }); farX.restore(); }
+    // the sail cloth is pre-rendered once; drawAnim breathes it with a transform anchored at the yard
+    const [sailC, sailX] = offscreen(ctx, w, h);
+    const S = drawSail(sailX || ctx, w, h, 0, P, L, false, true);
+    if (sailC && P.grade) grade(sailX, w, h, { ...P, vig: 0, atop: true });
+    if (sailC) ctx.drawImage(sailC, 0, 0, w, h);
+    drawSail(ctx, w, h, 0, P, L, true, false);
     drawMast(ctx, w, h, 0, P, L, S);
     grade(ctx, w, h, { ...P, grade: null });
-    storeLayers(key(w, h, o), { farC, shipC, L, aur: P.mood === 'night' ? auroraLayer(ctx, w, L.hy, seed + 5, L.U) : null });
+    storeLayers(key(w, h, o), { farC, M, shipC, sailC, S, L, aur: P.mood === 'night' ? auroraLayer(ctx, w, L.hy, seed + 5, L.U) : null });
   },
 
   drawAnim(ctx, w, h, t, o = {}) {
@@ -725,8 +742,14 @@ export default {
       const roll = Math.sin(t * 0.45) * amp + noise1(t * 0.3, 7) * amp * 0.3;
       const heave = Math.sin(t * 0.45 + 1.3) * h * amp * 0.6;
       ctx.save();
-      ctx.translate(w / 2, L.hy); ctx.rotate(roll); ctx.scale(1.06, 1.06); ctx.translate(-w / 2, -L.hy + heave);
-      ctx.drawImage(lay.farC, 0, 0, w, h);
+      const M = lay.M || 0;
+      if (o.roll) { ctx.translate(w / 2, L.hy); ctx.rotate(roll); ctx.scale(1.04, 1.04); ctx.translate(-w / 2, -L.hy + heave); ctx.drawImage(lay.farC, 0, -M, w, h + 2 * M); }
+      else {
+        // heave only: an integer-pixel blit (cheap on every renderer); the far layer has a margin to cover
+        const dy = clamp(Math.round(heave * 1.4 + roll * w * 0.08), -M, M);
+        ctx.drawImage(lay.farC, 0, dy - M, w, h + 2 * M);
+        ctx.translate(0, dy);
+      }
       animSea(ctx, w, h, t, P, L, o);
       companionOars(ctx, t, P, L, w, h);
       moodAnim(ctx, w, h, t, P, U, L.hy, o.seed || 1, { crowX: 0.6, aur: lay.aur });
@@ -737,7 +760,17 @@ export default {
     } else {
       moodAnim(ctx, w, h, t, P, U, L.hy, o.seed || 1, { crowX: 0.6 });
     }
-    const S = drawSail(ctx, w, h, t, P, L);
+    let S;
+    if (lay && lay.sailC) {
+      const gust = P.mood === 'storm' ? 1.8 : P.mood === 'ragnarok' ? 1.3 : 1;
+      const k = 1 + (0.022 * Math.sin(t * 0.9) + 0.01 * noise1(t * 0.7, 3)) * gust, ky = 1 + (k - 1) * 0.5;
+      const bx0 = Math.max(0, L.sL - D * 0.2), by1 = Math.min(h, L.footY + D * 0.12), sc = lay.sailC.width / w;
+      ctx.save(); ctx.translate(w, L.yardY); ctx.scale(k, ky); ctx.translate(-w, -L.yardY);
+      ctx.drawImage(lay.sailC, bx0 * sc, 0, (w - bx0) * sc, by1 * sc, bx0, 0, w - bx0, by1);
+      ctx.restore();
+      S = lay.S;
+      drawSail(ctx, w, h, 0, P, L, true, false, (p) => [w + (p[0] - w) * k, L.yardY + (p[1] - L.yardY) * ky]);
+    } else S = drawSail(ctx, w, h, t, P, L);
     drawMast(ctx, w, h, t, P, L, S);
     if (P.mood === 'storm') {
       const f = flashAt(t, (o.seed || 1) % 5);

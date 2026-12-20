@@ -74,6 +74,15 @@ function torus(R, r, x, y, z, rs = 8, ts = 24, rotX = Math.PI / 2) {
   return g;
 }
 
+/** A ring around the segment a-b at fraction t along it. */
+function ringOn(a, b, t, R, r, segs) {
+  const g = new THREE.TorusGeometry(R, r, 5, segs);
+  const dir = b.clone().sub(a).normalize();
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 0, 1), dir));
+  const p = a.clone().lerp(b, t); g.translate(p.x, p.y, p.z);
+  return g;
+}
+
 function box(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; }
 
 /** Collects parts with colour / metalness / roughness / atlas slot and merges them. */
@@ -166,7 +175,7 @@ export function buildFigure(kind, theme, q = 2) {
   // ---- plinth: a turned base with a coloured team band
   const R0 = 0.335;
   body.add(revolve([[0, 0], [R0, 0], [R0 + 0.006, 0.008], [R0 + 0.004, 0.022], [R0 - 0.006, 0.03], [R0 - 0.01, 0.034]], seg(40)), plinthCol, { rough: 0.55, fixed: true });
-  body.add(revolve([[R0 - 0.012, 0.032], [R0 - 0.006, 0.038], [R0 - 0.006, 0.054], [R0 - 0.014, 0.06]], seg(40)), th.trim, { rough: 0.45, metal: 0.1, fixed: true });
+  body.add(revolve([[R0 - 0.012, 0.032], [R0 - 0.006, 0.038], [R0 - 0.006, 0.054], [R0 - 0.014, 0.06]], seg(40)), th.trim, { rough: 0.45, metal: 0.1, fixed: true, slot: 4, uvScale: 1 });
   body.add(revolve([[R0 - 0.016, 0.058], [R0 - 0.03, 0.068], [0.24, 0.072], [0, 0.074]], seg(40)), shadeHex(plinthCol, 0.08), { rough: 0.6, fixed: true });
   // little runes/notches around the band are suggested by a ring of studs
   for (let i = 0; i < 16; i++) {
@@ -249,21 +258,25 @@ export function buildFigure(kind, theme, q = 2) {
   const hy = 0.638;
   head.add(limb(V3(0, 0.56, 0), V3(0, 0.62, 0.005), 0.034, 0.03, seg(10)), skin, { rough: 0.6 });
   head.add(sphere(0.06, 0, hy, 0.004, 0.95, 1.06, 1, seg(18), seg(14)), skin, { rough: 0.55 });
-  head.add(sphere(0.012, 0, hy - 0.004, 0.062, 0.9, 1.2, 1, 6, 5), shadeHex(skin, -0.05), { rough: 0.55 }); // nose
+  head.add(sphere(0.011, 0, hy - 0.008, 0.06, 0.85, 1.3, 1.1, 8, 6), shadeHex(skin, -0.04), { rough: 0.55 }); // nose
   for (const sx of [-1, 1]) {
-    head.add(sphere(0.0085, sx * 0.022, hy + 0.01, 0.052, 1, 0.8, 0.6, 6, 5), '#f4efe6', { rough: 0.3 }); // eye white
-    head.add(sphere(0.0055, sx * 0.022, hy + 0.01, 0.0565, 1, 1, 0.6, 6, 5), att ? '#3a2a1a' : '#2a4a6a', { rough: 0.2 }); // iris
-    head.add(box(0.026, 0.006, 0.008, sx * 0.023, hy + 0.024, 0.054).rotateZ(sx * (att ? -0.25 : 0.1)), HAIR[kind], { rough: 0.9 }); // brows
-    head.add(sphere(0.012, sx * 0.058, hy, 0.0, 0.5, 1, 0.8, 6, 5), skin, { rough: 0.6 }); // ears
+    head.add(sphere(0.0095, sx * 0.022, hy + 0.006, 0.05, 1, 0.75, 0.6, 8, 6), '#f6f1e8', { rough: 0.25 }); // eye white
+    head.add(sphere(0.0058, sx * 0.022, hy + 0.006, 0.0545, 1, 1, 0.5, 8, 6), att ? '#4a321c' : king ? '#3b6a9a' : '#2f5f8f', { rough: 0.15 }); // iris
+    head.add(sphere(0.0022, sx * 0.0205, hy + 0.0075, 0.0575, 1, 1, 0.5, 4, 3), '#ffffff', { rough: 0.05 }); // catch light
+    const brow = box(0.024, 0.0055, 0.008, 0, 0, 0); brow.rotateZ(sx * (att ? -0.28 : 0.12)); brow.translate(sx * 0.023, hy + 0.019, 0.053);
+    head.add(brow, king ? '#cfcac0' : HAIR[kind], { rough: 0.9 });
+    head.add(sphere(0.012, sx * 0.058, hy - 0.002, 0.0, 0.5, 1, 0.8, 6, 5), skin, { rough: 0.6 }); // ears
+    head.add(sphere(0.012, sx * 0.034, hy - 0.014, 0.046, 1, 0.8, 0.6, 6, 5), mixHex(skin, '#e07a6a', 0.25), { rough: 0.6 }); // cheeks
   }
-  // beard and moustache
+  // beard and moustache (below the nose, the cheeks stay free)
   const beardCol = king ? '#e6e1d8' : HAIR[kind];
-  const beardLen = king ? 0.13 : att ? 0.09 : 0.07;
-  const beard = revolve([[0.058, hy - 0.005], [0.064, hy - 0.03], [0.06, hy - 0.06], [0.042, hy - beardLen * 0.8], [0.012, hy - beardLen]], seg(18),
-    -1.35, 2.7, (phi, v) => 0.004 * Math.sin(phi * 20) * v);
-  beard.translate(0, 0, 0.006);
+  const beardLen = king ? 0.135 : att ? 0.1 : 0.075;
+  const beard = revolve([[0.054, hy - 0.016], [0.062, hy - 0.036], [0.06, hy - 0.062], [0.044, hy - beardLen * 0.82], [0.012, hy - beardLen]], seg(18),
+    -1.45, 2.9, (phi, v) => 0.0045 * Math.sin(phi * 22) * v - Math.max(0, 0.6 - Math.abs(phi)) * 0.012 * (1 - v) * (1 - v));
+  beard.translate(0, 0, 0.004);
   head.add(beard, beardCol, { slot: 5, rough: 0.9 });
-  for (const sx of [-1, 1]) head.add(limb(V3(0, hy - 0.02, 0.064), V3(sx * 0.03, hy - 0.035, 0.055), 0.008, 0.005, 6), beardCol, { slot: 5, rough: 0.9 });
+  head.add(sphere(0.012, 0, hy - 0.032, 0.054, 1.1, 0.55, 0.6, 8, 5), mixHex(skin, '#a04a3a', 0.4), { rough: 0.5 }); // lips
+  for (const sx of [-1, 1]) head.add(limb(V3(sx * 0.004, hy - 0.022, 0.063), V3(sx * 0.03, hy - 0.036, 0.054), 0.0075, 0.004, 6), beardCol, { slot: 5, rough: 0.9 });
   if (king) { // forked beard braids with gold beads
     for (const sx of [-1, 1]) {
       head.add(limb(V3(sx * 0.014, hy - beardLen + 0.01, 0.03), V3(sx * 0.02, hy - beardLen - 0.05, 0.03), 0.012, 0.006, 6), beardCol, { slot: 5, rough: 0.9 });
@@ -280,22 +293,22 @@ export function buildFigure(kind, theme, q = 2) {
 
   if (att) {
     // conical spangenhelm with nasal guard and brow band
-    head.add(revolve([[0.068, hy + 0.012], [0.067, hy + 0.04], [0.056, hy + 0.08], [0.032, hy + 0.11], [0.008, hy + 0.128], [0, hy + 0.13]], seg(20)), metal, { metal: 0.9, rough: 0.35 });
-    head.add(torus(0.069, 0.0065, 0, hy + 0.016, 0, 5, seg(22)), mixHex(metal, '#b07840', 0.5), { metal: 0.9, rough: 0.35 });
+    head.add(revolve([[0.068, hy + 0.024], [0.067, hy + 0.05], [0.056, hy + 0.088], [0.032, hy + 0.118], [0.008, hy + 0.136], [0, hy + 0.138]], seg(20)), metal, { metal: 0.9, rough: 0.35 });
+    head.add(torus(0.069, 0.0065, 0, hy + 0.027, 0, 5, seg(22)), mixHex(metal, '#b07840', 0.5), { metal: 0.9, rough: 0.35 });
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * TAU + Math.PI / 4;
-      const strip = limb(V3(Math.sin(a) * 0.069, hy + 0.02, Math.cos(a) * 0.069), V3(Math.sin(a) * 0.012, hy + 0.126, Math.cos(a) * 0.012), 0.006, 0.004, 4);
+      const strip = limb(V3(Math.sin(a) * 0.069, hy + 0.03, Math.cos(a) * 0.069), V3(Math.sin(a) * 0.012, hy + 0.134, Math.cos(a) * 0.012), 0.006, 0.004, 4);
       head.add(strip, mixHex(metal, '#b07840', 0.5), { metal: 0.9, rough: 0.35 });
     }
-    head.add(box(0.012, 0.05, 0.008, 0, hy - 0.004, 0.066), metal, { metal: 0.9, rough: 0.35 });
+    head.add(box(0.011, 0.04, 0.008, 0, hy + 0.008, 0.066), metal, { metal: 0.9, rough: 0.35 });
   } else if (def) {
     // rounded helmet with spectacle guard and mail aventail
-    head.add(revolve([[0.07, hy + 0.01], [0.07, hy + 0.04], [0.058, hy + 0.08], [0.034, hy + 0.104], [0, hy + 0.112]], seg(20)), metal, { metal: 0.9, rough: 0.3 });
-    head.add(torus(0.071, 0.006, 0, hy + 0.014, 0, 5, seg(22)), shadeHex(metal, -0.25), { metal: 0.9, rough: 0.35 });
-    head.add(limb(V3(0, hy + 0.11, 0), V3(0, hy + 0.11, 0), 0.01, 0.01, 4), metal, { metal: 0.9, rough: 0.3 });
-    for (const sx of [-1, 1]) head.add(torus(0.016, 0.004, sx * 0.022, hy + 0.006, 0.06, 4, seg(12), 0), shadeHex(metal, -0.1), { metal: 0.9, rough: 0.35 });
-    head.add(box(0.01, 0.04, 0.008, 0, hy - 0.002, 0.068), metal, { metal: 0.9, rough: 0.35 });
-    head.add(revolve([[0.072, hy + 0.012], [0.078, hy - 0.03], [0.086, hy - 0.06]], seg(20), Math.PI * 0.5 - 0.6, Math.PI + 1.2,
+    head.add(revolve([[0.07, hy + 0.022], [0.07, hy + 0.05], [0.058, hy + 0.088], [0.034, hy + 0.112], [0, hy + 0.12]], seg(20)), metal, { metal: 0.9, rough: 0.3 });
+    head.add(torus(0.071, 0.006, 0, hy + 0.025, 0, 5, seg(22)), shadeHex(metal, -0.25), { metal: 0.9, rough: 0.35 });
+    head.add(sphere(0.012, 0, hy + 0.12, 0, 1, 0.8, 1, 8, 6), shadeHex(metal, -0.15), { metal: 0.9, rough: 0.3 });
+    for (const sx of [-1, 1]) head.add(torus(0.017, 0.0038, sx * 0.022, hy + 0.009, 0.058, 4, seg(12), 0), shadeHex(metal, -0.1), { metal: 0.9, rough: 0.35 });
+    head.add(box(0.009, 0.03, 0.008, 0, hy + 0.012, 0.067), metal, { metal: 0.9, rough: 0.35 });
+    head.add(revolve([[0.072, hy + 0.024], [0.078, hy - 0.02], [0.086, hy - 0.055]], seg(20), Math.PI * 0.5 - 0.5, Math.PI + 1.0,
       (phi, v) => 0.002 * Math.sin(phi * 30)), metal, { metal: 0.85, rough: 0.6, slot: 0, uvScale: 6 });
   } else {
     // king: hair on top and a golden crown/circlet with points and gems
@@ -319,7 +332,7 @@ export function buildFigure(kind, theme, q = 2) {
   weapon.add(sphere(0.043, sh.x, sh.y, sh.z, 1, 1, 1, seg(10), seg(8)), sleeve, def ? { metal: 0.85, rough: 0.55 } : { slot: 0, rough: 0.8 });
   weapon.add(limb(sh, elbow, 0.04, 0.034, seg(10)), sleeve, def ? { metal: 0.85, rough: 0.55, slot: 0, uvScale: 4 } : { slot: 0, rough: 0.8 });
   weapon.add(limb(elbow, hand, 0.032, 0.026, seg(10)), def ? tunicCol : tunicCol, { slot: 0, rough: 0.8 });
-  weapon.add(torus(0.028, 0.006, hand.x - 0.002, hand.y + 0.03, hand.z - 0.018, 5, seg(12), Math.PI / 2 + 0.9), king ? th.crown : '#c8ccd2', { metal: 1, rough: 0.25 }); // arm ring
+  weapon.add(ringOn(elbow, hand, 0.62, 0.031, 0.006, seg(14)), king ? th.crown : '#c8ccd2', { metal: 1, rough: 0.25 }); // arm ring
   weapon.add(sphere(0.027, hand.x, hand.y, hand.z, 1, 1.1, 1, seg(10), seg(8)), skin, { rough: 0.6 });
   let wTop = 0;
   if (att) {
@@ -419,7 +432,7 @@ export function figureMaterial(atlas, uniforms) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vMR.x;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 vd = normalize(vViewPosition); float fr = pow(1.0 - clamp(abs(dot(normal, vd)), 0.0, 1.0), 3.0);
-    totalEmissiveRadiance += uRim * fr * (1.0 - vFx.w) + uGlow * vFx.x * (0.35 + fr * 1.6) + uFlash * vFx.z; }`);
+    totalEmissiveRadiance += uRim * fr * (1.0 - vFx.w) + uGlow * vFx.x * (0.12 + fr * 1.1) + uFlash * vFx.z; }`);
   };
   m.customProgramCacheKey = () => 'hnefa-figure';
   return m;
@@ -485,6 +498,7 @@ export function buildBoard(geo, theme, q = 2, renderer = null) {
     roughness: pbr.roughness, metalness: pbr.metalness, clearcoat: pbr.clearcoat, clearcoatRoughness: pbr.clearcoatRoughness,
   };
   if (pbr.emissive) { matOpts.emissive = new THREE.Color('#ffffff'); matOpts.emissiveMap = map; matOpts.emissiveIntensity = pbr.emissive; }
+  matOpts.color = new THREE.Color(1, 1, 1).multiplyScalar({ ice: 0.78, amber: 0.86, ivory: 0.92 }[theme.material] || 1);
   const topMat = new THREE.MeshPhysicalMaterial(matOpts);
   disposables.push(topMat);
 
@@ -500,8 +514,6 @@ export function buildBoard(geo, theme, q = 2, renderer = null) {
   // slab with bevelled edges and a carved side band
   const side = drawSideTexture(theme, 512);
   const sMap = canvasTex(side.color, true, true, aniso), sN = canvasTex(heightToNormal(side.height, 3), false, true, aniso);
-  const rep = 1 / (T + 0.1);
-  sMap.repeat.set(rep * 0.5, rep); sN.repeat.set(rep * 0.5, rep);
   const sideMat = new THREE.MeshPhysicalMaterial({
     map: sMap, normalMap: sN, normalScale: new THREE.Vector2(1.2, 1.2),
     roughness: Math.min(0.9, pbr.roughness + 0.05), metalness: pbr.metalness, clearcoat: pbr.clearcoat * 0.6, clearcoatRoughness: 0.5,
@@ -513,16 +525,16 @@ export function buildBoard(geo, theme, q = 2, renderer = null) {
   const slabMesh = new THREE.Mesh(slab, [topMat, sideMat]);
   // the caps of the extrusion (group 0) get board UVs, the sides keep theirs
   boardUV(slab, total);
-  const ext = new THREE.ExtrudeGeometry(roundedRect(total, total, r), { depth: T, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: q >= 1 ? 4 : 2, curveSegments: 6 });
-  ext.rotateX(-Math.PI / 2);
-  // restore the native side UVs (world units) for the side group
-  const nativeUV = ext.attributes.uv;
-  const uvA = slab.attributes.uv;
+  // side walls: u runs along the rim (2 units per texture), v up the side
+  const uvA = slab.attributes.uv, PA = slab.attributes.position, NA = slab.attributes.normal;
+  const yMin = -T - 2 * bev - 0.001, yH = T + 2 * bev;
   for (const gr of slab.groups) {
     if (gr.materialIndex !== 1) continue;
-    for (let i = gr.start; i < gr.start + gr.count; i++) uvA.setXY(i, nativeUV.getX(i), nativeUV.getY(i));
+    for (let i = gr.start; i < gr.start + gr.count; i++) {
+      const along = Math.abs(NA.getX(i)) > Math.abs(NA.getZ(i)) ? PA.getZ(i) : PA.getX(i);
+      uvA.setXY(i, along / 2, (PA.getY(i) - yMin) / yH);
+    }
   }
-  ext.dispose();
   slabMesh.castShadow = true; slabMesh.receiveShadow = true;
   group.add(slabMesh);
 

@@ -76,11 +76,10 @@ async function match(page, o, plies = 0, humanSide = 2, view = '2d') {
       // prefer captures, otherwise a random move
       let best = null;
       for (const mv of moves.slice(0, 400)) {
-        const from = Math.floor(mv / 1024), to = mv % 1024;
-        const g = m.game.clone(); const r = g.move(from, to);
-        if (r && r.captures.length && !r.winner) { best = [from, to]; break; }
+        const g = m.game.clone(); const r = g.move(mv.from, mv.to);
+        if (r && r.captures.length && !r.winner) { best = [mv.from, mv.to]; break; }
       }
-      if (!best) { const mv = moves[Math.floor(rnd() * moves.length)]; best = [Math.floor(mv / 1024), mv % 1024]; }
+      if (!best) { const mv = moves[Math.floor(rnd() * moves.length)]; best = [mv.from, mv.to]; }
       m.game.move(best[0], best[1]);
     }
     app.eachBoard((b) => b.sync(m.game.state()));

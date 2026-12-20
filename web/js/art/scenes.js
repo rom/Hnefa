@@ -33,13 +33,24 @@ export class Stage {
   }
   setQuality(q) { if (q !== this.opts.quality) { this.opts = { ...this.opts, quality: q }; this.key = ''; } }
   _ensure(w, h, dpr) {
-    const key = `${this.scene.id}|${this.opts.mood}|${this.opts.seed}|${this.opts.quality}|${w}x${h}@${dpr}`;
+    // Painted backgrounds are cached at most ~2560x1440 device pixels and
+    // scaled up beyond that (4K TVs): drawBack can take a second there.
+    const res = Math.min(dpr, 2560 / Math.max(1, w), 1600 / Math.max(1, h));
+    const key = `${this.scene.id}|${this.opts.mood}|${this.opts.seed}|${this.opts.quality}|${w}x${h}@${res.toFixed(3)}`;
     if (key === this.key && this.cache) return;
+    // While a window is being resized, stretch the old picture and redraw once it settles.
+    const now = performance.now();
+    const sameScene = this.cache && this.key.split('|').slice(0, 4).join('|') === key.split('|').slice(0, 4).join('|');
+    if (sameScene) {
+      if (this.pendingKey !== key) { this.pendingKey = key; this.pendingAt = now; return; }
+      if (now - this.pendingAt < 250) return;
+    }
+    this.pendingKey = '';
     this.key = key;
-    const c = this.cache && this.cache.width === Math.round(w * dpr) && this.cache.height === Math.round(h * dpr) ? this.cache : document.createElement('canvas');
-    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * res)); c.height = Math.max(1, Math.round(h * res));
     const x = c.getContext('2d');
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.setTransform(res, 0, 0, res, 0, 0);
     x.clearRect(0, 0, w, h);
     try { this.scene.drawBack(x, w, h, this.opts); } catch (e) { console.error('scene', this.scene.id, e); x.fillStyle = '#223'; x.fillRect(0, 0, w, h); }
     this.cache = c;

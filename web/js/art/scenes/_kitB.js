@@ -841,20 +841,21 @@ export function plume(ctx, x, y, t, o) {
 export function fire(ctx, x, y, fw, fh, t, seed = 0, o = {}) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const n = o.n || 5;
-  const layers = [['#c22d08', 1, 0.75], ['#ff7a18', 0.8, 0.8], ['#ffc444', 0.55, 0.85], ['#fff2b0', 0.3, 0.9]];
+  const n = (o.n || 5) + 2;
+  const layers = [['#b02006', 1, 0.6], ['#f06a14', 0.82, 0.7], ['#ffb43c', 0.6, 0.8], ['#fff0b0', 0.34, 0.85]];
   for (const [c, sc, al] of layers) {
     ctx.fillStyle = rgba(c, al * (o.a ?? 1));
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
-      const u = (i + 0.5) / n - 0.5;
-      const ph = t * (5 + hash(seed + i) * 3) + seed * 10 + i * 2;
-      const hh = fh * sc * (0.55 + 0.45 * Math.abs(Math.sin(ph * 0.5))) * (1 - Math.abs(u) * 1.1);
-      const bx = x + u * fw * 0.9, bw = fw / n * 1.3 * sc + fw * 0.05;
-      const sway = Math.sin(ph) * fw * 0.08 + (o.wind || 0) * hh * 0.4;
+      const u = (hash(seed * 7 + i) - 0.5) * 0.9;
+      const ph = t * (4 + hash(seed + i) * 4) + seed * 10 + i * 2.3;
+      const fl = 0.55 + 0.25 * Math.sin(ph * 0.6) + 0.2 * Math.sin(ph * 1.7 + 1);
+      const hh = fh * sc * fl * (0.55 + 0.45 * hash(seed + i * 3)) * (1 - Math.abs(u) * 0.9);
+      const bx = x + u * fw, bw = fw * (0.12 + 0.1 * hash(i + seed)) * (0.5 + sc * 0.6);
+      const sway = Math.sin(ph) * fw * 0.06 + (o.wind || 0) * hh * 0.5;
       ctx.moveTo(bx - bw, y);
-      ctx.bezierCurveTo(bx - bw, y - hh * 0.4, bx + sway - bw * 0.3, y - hh * 0.7, bx + sway * 1.5, y - hh);
-      ctx.bezierCurveTo(bx + sway + bw * 0.3, y - hh * 0.6, bx + bw, y - hh * 0.35, bx + bw, y);
+      ctx.bezierCurveTo(bx - bw * 1.1, y - hh * 0.35, bx + sway * 0.5 - bw * 0.5, y - hh * 0.65, bx + sway, y - hh);
+      ctx.bezierCurveTo(bx + sway * 0.5 + bw * 0.4, y - hh * 0.6, bx + bw * 1.1, y - hh * 0.3, bx + bw, y);
       ctx.closePath();
     }
     ctx.fill();

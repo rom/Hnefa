@@ -49,7 +49,13 @@ function frame(tNow) {
       const sc = (cell * 0.86) / art.height;
       ctx.save();
       ctx.beginPath(); ctx.rect(cx, cy, cell, cell); ctx.clip();
+      if (P.has('portrait')) {
+        const r = cell * 0.45, hd = art.head, ps = r / (hd.r * 2.1);
+        ctx.beginPath(); ctx.arc(cx + cell / 2, cy + cell / 2, r, 0, Math.PI * 2); ctx.clip();
+        ctx.translate(cx + cell / 2, cy + cell / 2 + r * 0.15); ctx.scale(ps, ps); ctx.translate(-hd.x, -hd.y);
+      } else {
       ctx.translate(cx + cell / 2, cy + cell * 0.94); ctx.scale(sc, sc);
+      }
       if (anim) { s.t = tNow; s.breath = Math.sin(tNow * 1.7); }
       const t0 = performance.now();
       try { art.draw(ctx, s); } catch (e) { errs.push(id + ' ' + label + ': ' + e.stack); }

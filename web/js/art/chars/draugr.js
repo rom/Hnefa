@@ -30,7 +30,7 @@ const FACE = {
 };
 // left (free) hand target per mood: x, y, curl, point, spread
 const LHAND = {
-  idle: { lx: 92, ly: -262, curl: 0.35, point: 0, spread: 0.2, la: 1.5 },
+  idle: { lx: 100, ly: -250, curl: 0.35, point: 0, spread: 0.2, la: 1.5 },
   think: { lx: 30, ly: -452, curl: 0.75, point: 1, spread: 0, la: -1.9 },
   happy: { lx: 150, ly: -380, curl: 0.15, point: 0, spread: 0.9, la: -0.4 },
   sad: { lx: 84, ly: -266, curl: 0.45, point: 0, spread: 0, la: 1.7 },
@@ -41,7 +41,7 @@ const LHAND = {
   lose: { lx: 70, ly: -280, curl: 0.5, point: 0, spread: 0, la: 1.7 },
 };
 const SWORD = {
-  idle: { sx: -84, sy: -258, sa: Math.PI / 2 },
+  idle: { sx: -96, sy: -250, sa: Math.PI / 2 },
   win: { sx: -110, sy: -540, sa: -Math.PI / 2 + 0.12 },
   angry: { sx: -126, sy: -300, sa: Math.PI / 2 - 0.25 },
   surprised: { sx: -122, sy: -282, sa: Math.PI / 2 - 0.1 },
@@ -386,9 +386,9 @@ function arm(ctx, sx, sy, hx, hy, side, t, hand, ring, q) {
   const hang = 46 + Math.sin(t * 1.4 + side) * 4;
   const sway = Math.sin(t * 1.1 + side * 2) * 5;
   ctx.beginPath();
-  ctx.moveTo(ex, ey);
-  ctx.lineTo(cx, cy);
-  const ax = cx, ay = cy + 18, bx2 = ex - side * 6, by2 = ey + 14;
+  ctx.moveTo(ex + side * 10, ey);
+  ctx.lineTo(cx + side * 12, cy);
+  const ax = cx + side * 16, ay = cy + 10, bx2 = ex + side * 14, by2 = ey + 8;
   for (let i = 0; i <= 5; i++) {
     const f = i / 5;
     const x = lerp(ax, bx2, f) + sway * (1 - f * 0.5), y = lerp(ay, by2, f) + hang * (0.45 + 0.55 * Math.sin(f * Math.PI * 0.9 + 0.3)) - (i % 2 ? 0 : 12 + RH[50 + i] * 10);

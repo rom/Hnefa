@@ -59,7 +59,7 @@ for (const id of ids) {
   const m = mods[id]; if (!m) continue;
   const oc = document.createElement('canvas'); oc.width = 400; oc.height = 500;
   const c2 = oc.getContext('2d');
-  const N = 60;
+  const N = +(P.get("n") || 60);
   const t0 = performance.now();
   for (let i = 0; i < N; i++) { c2.setTransform(1, 0, 0, 1, 200, 480); c2.clearRect(-200, -480, 400, 500); m.draw(c2, state(i % 3 ? 'idle' : 'win', i * 0.1)); }
   c2.getImageData(0, 0, 1, 1);

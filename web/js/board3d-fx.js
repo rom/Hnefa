@@ -387,9 +387,9 @@ export const MATERIAL_PBR = {
   wood: { roughness: 0.62, metalness: 0.0, clearcoat: 0.25, clearcoatRoughness: 0.45, normal: 1.6, emissive: 0 },
   stone: { roughness: 0.86, metalness: 0.0, clearcoat: 0.0, clearcoatRoughness: 0.8, normal: 2.2, emissive: 0 },
   ivory: { roughness: 0.38, metalness: 0.0, clearcoat: 0.55, clearcoatRoughness: 0.25, normal: 1.3, emissive: 0 },
-  amber: { roughness: 0.22, metalness: 0.0, clearcoat: 0.9, clearcoatRoughness: 0.08, normal: 1.0, emissive: 0.22 },
+  amber: { roughness: 0.3, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.12, normal: 1.0, emissive: 0.06 },
   iron: { roughness: 0.48, metalness: 0.75, clearcoat: 0.0, clearcoatRoughness: 0.5, normal: 1.8, emissive: 0 },
-  ice: { roughness: 0.16, metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05, normal: 1.0, emissive: 0.12 },
+  ice: { roughness: 0.25, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.1, normal: 1.2, emissive: 0.0 },
 };
 
 /**
@@ -752,6 +752,13 @@ export function highlightTextures() {
   const sqc = canvas(S), q = sqc.getContext('2d');
   q.fillStyle = 'rgba(255,255,255,0.35)'; q.fillRect(16, 16, S - 32, S - 32);
   q.strokeStyle = 'rgba(255,255,255,0.9)'; q.lineWidth = 8; q.strokeRect(14, 14, S - 28, S - 28);
+  // last-move frame: soft rim with a faint fill
+  const frc = canvas(S), fr = frc.getContext('2d');
+  const fg = fr.createLinearGradient(0, 0, 0, S);
+  fr.fillStyle = 'rgba(255,255,255,0.10)'; fr.fillRect(20, 20, S - 40, S - 40);
+  fr.strokeStyle = 'rgba(255,255,255,0.35)'; fr.lineWidth = 22; fr.strokeRect(22, 22, S - 44, S - 44);
+  fr.strokeStyle = 'rgba(255,255,255,0.95)'; fr.lineWidth = 6; fr.strokeRect(16, 16, S - 32, S - 32);
+  void fg;
   // radial glow
   const glow = canvas(128), gg = glow.getContext('2d');
   g = gg.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -763,7 +770,7 @@ export function highlightTextures() {
   g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(0.55, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   sc.fillStyle = g; sc.fillRect(0, 0, 256, 256);
   const mk = (cv) => { const t = canvasTex(cv, false); t.generateMipmaps = true; return t; };
-  hlCache = { disc: mk(disc), cursor: mk(cur), square: mk(sqc), glow: mk(glow), shadow: mk(sh) };
+  hlCache = { disc: mk(disc), cursor: mk(cur), square: mk(sqc), frame: mk(frc), glow: mk(glow), shadow: mk(sh) };
   return hlCache;
 }
 
