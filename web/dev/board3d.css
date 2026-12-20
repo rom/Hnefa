@@ -1,0 +1,6 @@
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1016;color:#cfd6e0;font:12px sans-serif}
+#bg{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 35%,#3a4658 0%,#1c2330 55%,#0b0e14 100%)}
+#gl{position:fixed;left:0;top:0;display:block;touch-action:none}
+#rect{position:fixed;border:1px dashed rgba(255,255,255,.18);pointer-events:none;display:none}
+#rect.on{display:block}
+#info{position:fixed;left:6px;bottom:4px;margin:0;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}

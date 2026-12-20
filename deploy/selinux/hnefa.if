@@ -1,0 +1,16 @@
+## <summary>Hnefa! game server.</summary>
+
+########################################
+## <summary>
+##	Read the Hnefa! configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`hnefa_read_config',`
+	gen_require(`
+		type hnefa_etc_t;
+	')
+	read_files_pattern($1, hnefa_etc_t, hnefa_etc_t)
+')

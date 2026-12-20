@@ -1,0 +1,6 @@
+[Unit]
+Description=Reload the Hnefa! TLS certificate
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload hnefa.service

@@ -1,0 +1,9 @@
+body { font-family: 'Alegreya Sans', sans-serif; background: #15191f; color: #e8dcc0; margin: 1.5rem; }
+h1, h2 { font-family: 'Cinzel', serif; color: #e0a94a; }
+.grid { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+button { background: #2c3440; color: #f2e6c9; border: 1px solid #5a4a30; border-radius: 4px; padding: 0.35rem 0.7rem; cursor: pointer; }
+button:hover { background: #3d4757; }
+button.boss { border-color: #b33; }
+.bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+pre { background: #0d1014; padding: 0.6rem; white-space: pre-wrap; }
+.note { opacity: 0.7; }
