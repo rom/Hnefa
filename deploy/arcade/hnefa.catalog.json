@@ -1,0 +1,170 @@
+{
+  "id": "hnefa",
+  "title": "Hnefa!",
+  "tagline": "The king's table of the Vikings",
+  "description": "Hnefatafl, the board game of the Vikings: guide your king to safety or trap him with your raiders. Eight rule sets (Copenhagen, Fetlar, Tablut, Brandubh, Ard Rí, Tawlbwrdd, Grand 13×13 and Alea Evangelii 19×19) plus custom rules. A 40-level saga from a humble village to Valhalla against ten champions, with a boss every ten levels (a draugr, a fjord troll, Jarl Hrafn the Sea-King) and Fenrir at Ragnarök as the megaboss. Longships, villages, raids, tent camps, Iceland, fjords, a mead hall and Valhalla, in 2D or 3D, with film sequences and music for every level. Six difficulties from Super Easy to Insane, XP, stamina and strength, two players on one screen, a demo mode and built-in help.",
+  "genre": "Board game",
+  "released": "2026-12-20",
+  "color": "#c9932e",
+  "cover": "hnefa.jpg",
+  "players": "1-2",
+  "tags": [
+    "hnefatafl",
+    "tafl",
+    "vikings",
+    "8 rule sets",
+    "40 levels",
+    "bosses",
+    "2D / 3D",
+    "6 difficulties",
+    "gamepad"
+  ],
+  "command": "hnefa",
+  "args": [
+    "-listen",
+    "{address}",
+    "-port",
+    "{port}",
+    "-data-dir",
+    "{data}",
+    "-trusted-proxies",
+    "127.0.0.1/32,::1/128",
+    "-arcade-mode",
+    "on"
+  ],
+  "healthPath": "/healthz",
+  "nativeGamepad": true,
+  "highScores": {
+    "paths": [
+      "/api/scores?difficulty=all"
+    ],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    {
+      "keys": "Mouse / touch",
+      "action": "Tap a piece, then the square to move it to"
+    },
+    {
+      "keys": "Arrows / WASD",
+      "action": "Move the cursor"
+    },
+    {
+      "keys": "Space / Enter",
+      "action": "Pick up / put down a piece"
+    },
+    {
+      "keys": "X",
+      "action": "Cancel the selection"
+    },
+    {
+      "keys": "H",
+      "action": "Hint"
+    },
+    {
+      "keys": "U",
+      "action": "Undo"
+    },
+    {
+      "keys": "V / C",
+      "action": "Toggle 2D / 3D, change the 3D camera"
+    },
+    {
+      "keys": "F1 / /",
+      "action": "Help"
+    },
+    {
+      "keys": "M",
+      "action": "Mute"
+    },
+    {
+      "keys": "Esc / P",
+      "action": "Pause menu (hold Esc to leave)"
+    }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "KeyX",
+    "x": "KeyH",
+    "y": "KeyV",
+    "start": "Enter",
+    "select": "Escape"
+  },
+  "source": {
+    "repo": "https://github.com/rom/Hnefa",
+    "build": "make build",
+    "install": [
+      "bin/hnefa:hnefa"
+    ]
+  },
+  "translations": {
+    "sv": {
+      "tagline": "Vikingarnas kungsbräde",
+      "description": "Hnefatafl, vikingarnas brädspel: led din kung i säkerhet eller fånga honom med dina plundrare. Åtta regelvarianter (Köpenhamn, Fetlar, Tablut, Brandubh, Ard Rí, Tawlbwrdd, Stort 13×13 och Alea Evangelii 19×19) plus egna regler. En saga på 40 nivåer från en enkel by till Valhall mot tio kämpar, med en boss var tionde nivå (en drauge, ett fjordtroll, jarlen Hrafn sjökungen) och Fenrir vid Ragnarök som megaboss. Långskepp, byar, plundringståg, tältläger, Island, fjordar, en mjödhall och Valhall, i 2D eller 3D, med filmsekvenser och musik till varje nivå. Sex svårighetsgrader från Superlätt till Galen, XP, uthållighet och styrka, två spelare vid samma skärm, demoläge och inbyggd hjälp.",
+      "genre": "Brädspel",
+      "players": "1-2",
+      "tags": [
+        "hnefatafl",
+        "tafl",
+        "vikingar",
+        "8 regelvarianter",
+        "40 nivåer",
+        "bossar",
+        "2D / 3D",
+        "6 svårighetsgrader",
+        "handkontroll"
+      ],
+      "controls": [
+        {
+          "keys": "Mus / pek",
+          "action": "Tryck på en pjäs och sedan på rutan den ska till"
+        },
+        {
+          "keys": "Piltangenter / WASD",
+          "action": "Flytta markören"
+        },
+        {
+          "keys": "Mellanslag / Enter",
+          "action": "Ta upp / ställ ned en pjäs"
+        },
+        {
+          "keys": "X",
+          "action": "Avbryt valet"
+        },
+        {
+          "keys": "H",
+          "action": "Tips"
+        },
+        {
+          "keys": "U",
+          "action": "Ångra"
+        },
+        {
+          "keys": "V / C",
+          "action": "Växla 2D / 3D, byt 3D-kamera"
+        },
+        {
+          "keys": "F1 / /",
+          "action": "Hjälp"
+        },
+        {
+          "keys": "M",
+          "action": "Ljud av / på"
+        },
+        {
+          "keys": "Esc / P",
+          "action": "Pausmeny (håll in Esc för att lämna)"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hnefa! – audio preview (dev)</title>
+<link rel="stylesheet" href="audio.css">
+</head>
+<body>
+<h1>Hnefa! audio preview</h1>
+<p class="note">Developer page (not shipped). Click anything to unlock audio.</p>
+<section class="bar">
+  <button id="stop">Stop music</button>
+  <label>Master <input id="master" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <label>Music <input id="music" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+  <label>SFX <input id="sfx" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+  <label>Intensity <input id="intensity" type="range" min="0" max="1" step="0.05" value="0"></label>
+  <label><input id="boss" type="checkbox"> boss</label>
+  <label>Seed <input id="seed" type="number" value="1" min="0"></label>
+</section>
+<pre id="now">–</pre>
+<h2>Styles</h2><div id="styles" class="grid"></div>
+<h2>Tracks</h2><div id="tracks" class="grid"></div>
+<h2>Campaign levels (scene style, boss every 10th)</h2><div id="levels" class="grid"></div>
+<h2>Sound effects</h2><div id="sfxs" class="grid"></div>
+<h2>Offline render check</h2>
+<button id="render">Render all styles offline (12 s each)</button>
+<pre id="report"></pre>
+<script type="module" src="audio.js"></script>
+</body>
+</html>

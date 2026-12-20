@@ -1,0 +1,12 @@
+{
+  "name": "Hnefa!",
+  "short_name": "Hnefa!",
+  "description": "Hnefatafl, the Viking board game: eight rule sets, a 40-level campaign, 2D and 3D.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1a120a",
+  "theme_color": "#1a120a",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
