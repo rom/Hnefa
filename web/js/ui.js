@@ -11,6 +11,7 @@ import { t, tr, getLanguage, setLanguage, LANGS, num, dateFmt } from './i18n.js'
 import { ACTIONS, DEFAULT_KEYS } from './store.js';
 import { keyLabel } from './input.js';
 import { audio } from './audio.js';
+import { showFlags } from './langflags.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const ui = () => $('#ui');
@@ -60,12 +61,18 @@ function btn(label, onclick, o = {}) {
 }
 function sfxClick() { try { audio.sfx('click'); } catch { /* not ready */ } }
 
-function langPicker(app, compact = false) {
-  return h('div', { class: 'langs' + (compact ? ' compact' : ''), role: 'group', 'aria-label': t('settings.language') },
+export function pickLanguage(app, l) {
+  sfxClick();
+  app.store.settings.language = l;
+  app.store.save();
+  setLanguage(l);
+}
+function langPicker(app) {
+  return h('div', { class: 'langs', role: 'group', 'aria-label': t('settings.language') },
     LANGS.map((l) => h('button', {
       type: 'button', class: 'lang' + (getLanguage() === l ? ' on' : ''), title: t('lang.' + l), 'aria-label': t('lang.' + l), 'aria-pressed': getLanguage() === l ? 'true' : 'false',
-      onclick: () => { sfxClick(); app.store.settings.language = l; app.store.save(); setLanguage(l); },
-    }, flag(l), compact ? null : h('span', { text: l.toUpperCase() }))));
+      onclick: () => pickLanguage(app, l),
+    }, flag(l), h('span', { text: l.toUpperCase() }))));
 }
 
 function select(value, options, onchange, labelFor = (v) => v) {
@@ -93,12 +100,15 @@ function panel(cls, ...kids) {
   return h('div', { class: 'dialog ' + cls, role: 'dialog', 'aria-modal': 'true' }, h('div', { class: 'knot tl' }), h('div', { class: 'knot tr' }), h('div', { class: 'knot bl' }), h('div', { class: 'knot br' }), ...kids);
 }
 
-function show(app, name, el, back) {
+/** Shows a screen. redraw builds it again (after a change of language). */
+function show(app, name, el, back, redraw) {
   const root = ui();
   root.replaceChildren(el);
   root.className = 'open screen-' + name;
   app.screen = name;
   app.screenBack = back || null;
+  app.screenRedraw = redraw || null;
+  showFlags(true);
   app.input.lastInput = performance.now();
   requestAnimationFrame(() => {
     const f = el.querySelector('[autofocus]') || el.querySelector('.btn.primary, .btn, button, select, input');
@@ -110,6 +120,8 @@ export function closeAll(app) {
   ui().className = '';
   app.screen = null;
   app.screenBack = null;
+  app.screenRedraw = null;
+  showFlags(false);
 }
 
 /** Re-renders the current screen (language change). */
@@ -117,6 +129,7 @@ export function refresh(app) {
   const cur = app.screen;
   if (app.match) hud(app);
   if (!cur) return;
+  if (app.screenRedraw) return app.screenRedraw();
   if (cur === 'title') return title(app);
   if (cur === 'pause') return pause(app);
   if (cur === 'result' && app.lastResult) return result(app, app.lastResult);
@@ -158,10 +171,10 @@ export function title(app, o = {}) {
       await app.film('intro');
       title(app);
     };
-    const el = h('div', { class: 'title press' }, h('div', { class: 'title-top' }, langPicker(app)), logo,
+    const el = h('div', { class: 'title press' }, logo,
       h('button', { class: 'btn primary press-start', type: 'button', autofocus: true, onclick: start }, t('title.pressStart')),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { P.introSeen = true; app.store.save(); title(app); } }, t('title.skipIntro')));
-    return show(app, 'title', el);
+    return show(app, 'title', el, null, () => title(app, o));
   }
   const items = [
     hasRun ? btn(t('menu.continue'), () => app.startLevel(P.run.level), { cls: 'primary', icon: '⚔', sub: t('menu.continueSub', { level: P.run.level, lives: P.run.lives }) }) : null,
@@ -182,7 +195,7 @@ export function title(app, o = {}) {
     h('span', {}, h('b', { text: t('stat.stamina') + ' ' }), st.stamina),
     h('span', {}, h('b', { text: t('stat.strength') + ' ' }), st.strength));
   const el = h('div', { class: 'title' },
-    h('div', { class: 'title-top' }, langPicker(app), h('button', { class: 'icon-btn', type: 'button', title: t('hud.fullscreen'), 'aria-label': t('hud.fullscreen'), onclick: () => toggleFullscreen(app) }, '⛶')),
+    h('div', { class: 'title-top' }, h('button', { class: 'icon-btn', type: 'button', title: t('hud.fullscreen'), 'aria-label': t('hud.fullscreen'), onclick: () => toggleFullscreen(app) }, '⛶')),
     logo, h('nav', { class: 'menu' }, items), stats,
     h('div', { class: 'title-foot', text: 'v' + (app.server.version || 'dev') + ' · ' + t('title.footer') }));
   show(app, 'title', el);
@@ -222,7 +235,7 @@ function campaign(app) {
     h('div', { class: 'chapters' }, chapters),
     h('div', { class: 'actions' },
       P.run ? btn(t('menu.continue'), () => app.startLevel(P.run.level), { cls: 'primary' }) : btn(t('campaign.newRun'), () => open(app, 'difficulty', { level: 1 }), { cls: 'primary' }),
-      P.run ? btn(t('campaign.abandon'), () => confirmBox(app, t('campaign.abandonQ'), async () => { await app.finishRun(); campaign(app); }), { cls: 'ghost' }) : null,
+      P.run ? btn(t('campaign.abandon'), () => confirmBox(app, 'campaign.abandonQ', async () => { await app.finishRun(); campaign(app); }), { cls: 'ghost' }) : null,
       btn(t('menu.back'), () => title(app), { cls: 'ghost' })));
   show(app, 'campaign', el, () => title(app));
 }
@@ -253,7 +266,7 @@ function levelInfo(app, L) {
       btn(t('campaign.fight'), start, { cls: 'primary', icon: '⚔' }),
       L.boss && P.seenFilms['boss-' + L.level] ? btn(t('campaign.watchFilm'), async () => { closeAll(app); await app.film('boss-' + L.level, { force: true }); levelInfo(app, L); }, { cls: 'ghost', icon: '▶' }) : null,
       btn(t('menu.back'), () => campaign(app), { cls: 'ghost' })));
-  show(app, 'level-info', el, () => campaign(app));
+  show(app, 'level-info', el, () => campaign(app), () => levelInfo(app, L));
 }
 
 function drawPortrait(canvas, id, size = 220) {
@@ -286,7 +299,7 @@ function difficultyPick(app, args = {}) {
       app.startLevel(args.level || 1);
     }, { cls: 'diff d-' + d + (S.difficulty === d ? ' primary' : ''), sub: t('diff.' + d + '.sub') }))),
     h('div', { class: 'actions' }, btn(t('menu.back'), () => campaign(app), { cls: 'ghost' })));
-  show(app, 'difficulty', el, () => campaign(app));
+  show(app, 'difficulty', el, () => campaign(app), () => difficultyPick(app, args));
 }
 
 // ------------------------------------------------------------ quick game
@@ -323,7 +336,7 @@ function quick(app, o) {
           app.startQuick({ ...st, opponent: st.opponent === 'random' ? null : st.opponent, custom: S.useCustom ? S.custom : null });
         }, { cls: 'primary', icon: '⚔' }),
         btn(t('menu.back'), () => title(app), { cls: 'ghost' })));
-    show(app, st.players === 2 ? 'duel' : 'quick', el, () => title(app));
+    show(app, st.players === 2 ? 'duel' : 'quick', el, () => title(app), render);
   };
   render();
 }
@@ -402,8 +415,8 @@ function settings(app, tab, back) {
     data: () => [
       h('p', { class: 'muted', text: t('settings.dataText') }),
       h('div', { class: 'actions' },
-        btn(t('settings.resetProgress'), () => confirmBox(app, t('settings.resetProgressQ'), () => { app.store.resetProgress(); settings(app, 'data', back); toast(app, t('toast.reset')); }), { cls: 'danger' }),
-        btn(t('settings.resetSettings'), () => confirmBox(app, t('settings.resetSettingsQ'), () => { app.store.resetSettings(); app.saveSettings(); settings(app, 'data', back); toast(app, t('toast.reset')); }), { cls: 'danger' })),
+        btn(t('settings.resetProgress'), () => confirmBox(app, 'settings.resetProgressQ', () => { app.store.resetProgress(); settings(app, 'data', back); toast(app, t('toast.reset')); }), { cls: 'danger' }),
+        btn(t('settings.resetSettings'), () => confirmBox(app, 'settings.resetSettingsQ', () => { app.store.resetSettings(); app.saveSettings(); settings(app, 'data', back); toast(app, t('toast.reset')); }), { cls: 'danger' })),
     ],
   };
   const el = panel('settings',
@@ -412,7 +425,7 @@ function settings(app, tab, back) {
     h('div', { class: 'tabpage' }, pages[tab]()),
     h('div', { class: 'actions' }, btn(t('menu.back'), () => (back ? back() : title(app)), { cls: 'primary' })));
   app.screenArgs = tab;
-  show(app, 'settings', el, back);
+  show(app, 'settings', el, back, () => settings(app, tab, back));
 }
 function colorPick(value, onchange, onreset) {
   return h('span', { class: 'color' }, h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(value) ? value : '#888888', oninput: (e) => onchange(e.target.value) }),
@@ -455,7 +468,7 @@ function help(app, tab, back) {
     h('div', { class: 'tabpage prose' }, pages[tab] ? pages[tab]() : pages.howto()),
     h('div', { class: 'actions' }, btn(t('menu.back'), () => (back ? back() : title(app)), { cls: 'primary' })));
   app.screenArgs = tab;
-  show(app, 'help', el, back);
+  show(app, 'help', el, back, () => help(app, tab, back));
 }
 
 /** Small diagram: a custodial capture. */
@@ -475,7 +488,7 @@ async function top10(app, diff, back) {
   const el = panel('top10', h('h2', { text: t('menu.top10') }), tabs(tabNames, diff, (x) => top10(app, x, back)), body,
     h('div', { class: 'actions' }, btn(t('menu.back'), () => (back ? back() : title(app)), { cls: 'primary' })));
   app.screenArgs = diff;
-  show(app, 'top10', el, back);
+  show(app, 'top10', el, back, () => top10(app, diff, back));
   let entries = null, offline = false;
   try {
     const r = await fetch('api/scores?difficulty=' + encodeURIComponent(diff), { cache: 'no-store' });
@@ -507,13 +520,13 @@ export function pause(app) {
     h('h2', { text: t('pause.title') }),
     h('nav', { class: 'menu' },
       btn(t('pause.resume'), resume, { cls: 'primary', icon: '▶' }),
-      m.kind !== 'demo' ? btn(t('pause.restart'), () => confirmBox(app, t('pause.restartQ'), () => { app.paused = false; restartMatch(app); }, () => pause(app)), { icon: '↻' }) : null,
+      m.kind !== 'demo' ? btn(t('pause.restart'), () => confirmBox(app, 'pause.restartQ', () => { app.paused = false; restartMatch(app); }, () => pause(app)), { icon: '↻' }) : null,
       btn(t('menu.help'), () => help(app, 'rules', () => pause(app)), { icon: '?' }),
       btn(t('menu.settings'), () => settings(app, 'general', () => pause(app)), { icon: '⚙' }),
-      h('div', { class: 'menu-row' }, langPicker(app, true),
+      h('div', { class: 'menu-row' },
         btn(app.view === '2d' ? '3D' : '2D', () => { app.setView(app.view === '2d' ? '3d' : '2d'); pause(app); }, { cls: 'small' }),
         btn(app.store.settings.muted ? '🔇' : '🔊', () => { app.store.settings.muted = !app.store.settings.muted; app.saveSettings(); pause(app); }, { cls: 'small', aria: t('action.mute') })),
-      m.kind === 'campaign' || m.kind === 'quick' ? btn(t('pause.resign'), () => confirmBox(app, t('pause.resignQ'), () => { app.paused = false; closeAll(app); const g = m.game; g.resign(m.human[0]); app.endMatch(g.winner, 'resign'); }, () => pause(app)), { icon: '🏳' }) : null,
+      m.kind === 'campaign' || m.kind === 'quick' ? btn(t('pause.resign'), () => confirmBox(app, 'pause.resignQ', () => { app.paused = false; closeAll(app); const g = m.game; g.resign(m.human[0]); app.endMatch(g.winner, 'resign'); }, () => pause(app)), { icon: '🏳' }) : null,
       btn(t('pause.quit'), () => { app.paused = false; app.leaveMatch(); title(app); }, { cls: 'ghost', icon: '⌂' }),
       app.canExit ? btn(app.framed || app.arcade ? t('menu.exitArcade') : t('menu.exit'), () => app.exit(), { cls: 'ghost', icon: '⏏' }) : null));
   show(app, 'pause', el, resume);
@@ -571,11 +584,14 @@ function gainRow(label, a, b) {
 async function submitRun(app) {
   const S = app.store.settings;
   const ask = () => new Promise((resolve) => {
-    const input = h('input', { class: 'txt', maxlength: 16, value: S.name || '', placeholder: t('settings.namePh'), autofocus: true });
+    const input = h('input', { class: 'txt', maxlength: 16, value: S.name || '', autofocus: true });
     const done = () => { const v = input.value.replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 16); if (!v) { input.focus(); return; } S.name = v; app.store.save(); resolve(v); };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') done(); });
-    const el = panel('name', h('h2', { text: t('result.enterName') }), input, h('div', { class: 'actions' }, btn(t('result.submit'), done, { cls: 'primary' })));
-    show(app, 'name', el, null);
+    const render = () => {
+      input.placeholder = t('settings.namePh');
+      show(app, 'name', panel('name', h('h2', { text: t('result.enterName') }), input, h('div', { class: 'actions' }, btn(t('result.submit'), done, { cls: 'primary' }))), null, render);
+    };
+    render();
   });
   if (!S.name) await ask();
   const res = await app.finishRun();
@@ -584,11 +600,10 @@ async function submitRun(app) {
   top10(app, res ? res.entry.difficulty : 'all', () => title(app));
 }
 
-function confirmBox(app, text, yes, no) {
-  const el = panel('confirm', h('p', { class: 'q', text }), h('div', { class: 'actions' },
+function confirmBox(app, key, yes, no, prev = app.screen) {
+  const el = panel('confirm', h('p', { class: 'q', text: t(key) }), h('div', { class: 'actions' },
     btn(t('common.yes'), yes, { cls: 'primary danger' }), btn(t('common.no'), () => (no ? no() : title(app)), { cls: 'ghost' })));
-  const prev = app.screen;
-  show(app, 'confirm', el, () => (no ? no() : prev === 'campaign' ? open(app, 'campaign') : title(app)));
+  show(app, 'confirm', el, () => (no ? no() : prev === 'campaign' ? open(app, 'campaign') : title(app)), () => confirmBox(app, key, yes, no, prev));
 }
 
 export function matchIntro(app) {
@@ -634,7 +649,6 @@ export function hud(app) {
     app.view === '3d' ? iconBtn('🎥', t('action.camera'), () => app.board3d?.cycleCamera?.()) : null,
     iconBtn(S.muted ? '🔇' : '🔊', t('action.mute'), () => { S.muted = !S.muted; app.saveSettings(); hud(app); }),
     iconBtn('?', t('action.help'), () => { if (app.match && !app.match.over) app.paused = true; help(app, 'rules', () => { app.paused = false; closeAll(app); app.next(); }); }),
-    langPicker(app, true),
     iconBtn('☰', t('action.pause'), () => (m.kind === 'demo' ? (app.leaveMatch(), title(app)) : pause(app))));
   host.className = 'on';
   host.replaceChildren(h('div', { class: 'hud-top' }, left, bossBar, tools));
@@ -684,6 +698,7 @@ export function toast(app, text, ms = 2200) {
 export function filmOverlay(app, on, onSkip) {
   let el = $('#film-skip');
   if (!on) { el?.remove(); return; }
+  showFlags(false);
   if (!el) {
     el = h('button', { id: 'film-skip', type: 'button', class: 'btn ghost small', onclick: () => onSkip && onSkip() }, t('film.skip'));
     document.body.append(el);
