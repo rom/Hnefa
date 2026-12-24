@@ -9,8 +9,7 @@ make run
 Open <http://localhost:8080/>. The first visit shows the title with
 **Begin the saga**, which plays the opening film (it can be skipped, and
 turned off in Settings). Pick a language at any time with the **flags** in
-the top-right corner of the title screen, in the game's top bar and in the
-pause menu; the same choice is in **Settings → General → Language**.
+the top-right corner of every menu, the pause menu included; the same choice is in **Settings → General → Language**.
 
 ## The title screen
 
@@ -33,7 +32,7 @@ one to move. Tap the piece again (or press X) to put it back.
 
 The top bar shows the level and your shields, whose turn it is, the
 pieces left on each side, a boss's health, and buttons for hint (💡),
-undo (↶), 2D/3D, the 3D camera, sound, help, language and the pause menu.
+undo (↶), 2D/3D, the 3D camera, sound, help and the pause menu.
 
 In 3D, drag to orbit the camera, use the wheel or pinch to zoom, and press
 C (or the 🎥 button) to cycle the camera presets.

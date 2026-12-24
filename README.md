@@ -45,8 +45,8 @@ Norwegian fjord, in a mead hall and finally in Valhalla, where Fenrir waits.
   and **film sequences** for the opening, every boss and the ending.
 - **Music for every level** (generated live in the style of each place:
   drones, frame drums, lyre, tagelharpa, horns, choirs) and sound effects.
-- **English and Swedish**, picked with a flag on the title screen, in the
-  top bar and in Settings.
+- **English and Swedish**, picked with the flags in the top right corner of
+  every menu and in Settings.
 - **Demo mode**, **built-in help** (how to play, the rules, every variant,
   the campaign, controls, history), and a **Top 10** per difficulty.
 - **Settings** for language, key bindings (keyboard and gamepad),

@@ -156,7 +156,7 @@ their choices are kept in the browser.
 | `-theme` | `game.theme` | `oak` | `oak`, `runestone`, `ivory`, `amber`, `iron`, `frost` |
 | `-scenario` | `game.scenario` | `auto` | `auto` (the opponent's own) or `longship`, `village`, `raid`, `camp`, `iceland`, `fjord`, `greathall`, `valhalla` |
 | `-view` | `game.view` | `2d` | `2d`, `3d` |
-| `-language` | `game.language` | `auto` | `auto` (browser language), `en`, `sv` |
+| `-language` | `game.language` | `auto` | for browsers that prefer none of the game's languages: `auto` (= English), `en`, `sv` |
 | `-music-volume` | `game.musicVolume` | `0.6` | 0–1 |
 | `-sfx-volume` | `game.sfxVolume` | `0.8` | 0–1 |
 | `-demo-idle` | `game.demoIdle` | `60` | seconds on the title screen before the demo starts, 0 = never (0–3600) |

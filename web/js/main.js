@@ -7,12 +7,13 @@ import { resolveTheme } from './themes.js';
 import { Character } from './art/character.js';
 import { CHARACTERS, REGULAR_IDS } from './art/characters.js';
 import { Stage, SCENES } from './art/scenes.js';
-import { loadLanguages, detectLanguage, setLanguage, onLanguage, t, tr } from './i18n.js';
+import { loadLanguages, detectLanguage, setLanguage, getLanguage, onLanguage, t, tr } from './i18n.js';
 import { Store } from './store.js';
 import { Input } from './input.js';
 import { framed, exitToArcade } from './arcade.js';
 import { audio } from './audio.js';
 import * as UI from './ui.js';
+import { mountFlags } from './langflags.js';
 import { Fx } from './fx.js';
 
 const $ = (s) => document.querySelector(s);
@@ -63,9 +64,10 @@ class App {
     progress(0.4);
     const s = this.store.settings;
     const urlLang = this.params.get('lang');
-    setLanguage(urlLang || (s.language === 'auto' ? detectLanguage() : s.language));
+    setLanguage(urlLang || (s.language === 'auto' ? detectLanguage(server.language) : s.language));
     onLanguage(() => { UI.refresh(this); document.title = t('app.title'); });
     document.title = t('app.title');
+    mountFlags({ names: { en: 'English', sv: 'Svenska' }, draw: UI.flag, current: getLanguage, onChange: onLanguage, pick: (l) => UI.pickLanguage(this, l) });
     this.view = this.params.get('view') || s.view || '2d';
 
     this.bg = $('#bg'); this.bgx = this.bg.getContext('2d');
@@ -878,5 +880,5 @@ window.hnefa = app; // for debugging and the screenshot script
 app.boot().catch((e) => {
   console.error(e);
   const m = document.querySelector('#boot .boot-msg');
-  if (m) m.textContent = 'Error: ' + e.message;
+  if (m) m.textContent = 'Error · Fel: ' + e.message;
 });
